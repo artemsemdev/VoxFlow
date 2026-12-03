@@ -1,8 +1,9 @@
 # Mac App Store edition
 
-The store edition is being prepared for review; a repository change does not mean
-Apple has approved or published it. Its product name is **VoxFlow: Offline
-Transcription** and its bundle ID is `dev.artemsem.voxflow.store`.
+The Mac App Store edition is published as **VoxFlow: Offline Transcription**,
+with bundle ID `dev.artemsem.voxflow.store`. The current verified release is
+**2.1.1 (5)**. See the [Store release baseline](../delivery/store-release-provenance.md)
+for its App Store Connect record, source mapping and symbol verification.
 
 The store target compiles the same application entry point, composition root and
 seven screens as the desktop target: Home, History, Dictionary, Snippets, Styles,
@@ -69,8 +70,8 @@ of privacy responses, owner approval and Apple review remain release checks.
 
 ## Candidate validation (2.1.1, build 5)
 
-- Signed sandbox archive and App Store package export succeeded. Upload completed;
-  this is a preparation build, not an Apple review submission or public release.
+- The signed sandbox archive and App Store package export succeeded. App Store
+  Connect now identifies build 5 as the binary attached to the published version.
 - Inspected all 19 bundle files: no user databases, preferences, transcripts, speech
   model downloads, test audio or screenshot fixtures are packaged.
 - Native file import, local Whisper small recognition and sandbox TXT export succeeded
