@@ -94,7 +94,7 @@
     {
       "id": "A02-STORE-SIGNED-GRANT",
       "status": "blocked",
-      "gap_issue": 279,
+      "gap_issue": 296,
       "lane": "signed-device",
       "required_artifacts": [
         "prompt",
