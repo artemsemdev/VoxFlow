@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "release-evidence",
+  "synthetic": true,
+  "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+  "records": [
+    {"check_id": "A02-STORE-UI", "scenario_id": "A02",
+     "candidate_id": "example-store-candidate-900", "edition": "store",
+     "bundle_id": "dev.artemsem.voxflow.store", "version": "9.0.0",
+     "build": "900", "source_sha": "1111111111111111111111111111111111111111",
+     "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+     "status": "pass", "run_count": 3,
+     "reviewer": "Example macOS QA", "reference": "https://example.invalid/synthetic/a02-ui",
+     "proof": {"ui-result": "https://example.invalid/synthetic/ui-result", "relaunch": "https://example.invalid/synthetic/relaunch"}},
+    {"check_id": "A02-STORE-SIGNED-GRANT", "scenario_id": "A02",
+     "candidate_id": "example-store-candidate-900", "edition": "store",
+     "bundle_id": "dev.artemsem.voxflow.store", "version": "9.0.0",
+     "build": "900", "source_sha": "1111111111111111111111111111111111111111",
+     "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+     "status": "pass", "run_count": 1,
+     "reviewer": "Example macOS QA", "reference": "https://example.invalid/synthetic/a02-signed-grant",
+     "proof": {"prompt": "https://example.invalid/synthetic/prompt", "timeline": "https://example.invalid/synthetic/timeline"}},
+    {"check_id": "A02-STORE-EXPORT", "scenario_id": "A02",
+     "candidate_id": "example-store-candidate-900", "edition": "store",
+     "bundle_id": "dev.artemsem.voxflow.store", "version": "9.0.0",
+     "build": "900", "source_sha": "1111111111111111111111111111111111111111",
+     "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+     "status": "pass", "run_count": 1,
+     "reviewer": "Example macOS QA", "reference": "https://example.invalid/synthetic/a02-export",
+     "proof": {"export": "https://example.invalid/synthetic/export", "artifact-digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
+  ],
+  "exceptions": [
+    {"check_id": "A02-PERMISSION-COMPONENT", "owner": "Example QA owner",
+     "reason": "Historical Desktop component result omitted from this Store candidate packet.", "reference": "https://example.invalid/synthetic/optional-review",
+     "expires": "2099-12-31"}
+  ],
+  "owner_review": {"status": "reviewed", "candidate_id": "example-store-candidate-900", "edition": "store", "bundle_id": "dev.artemsem.voxflow.store", "version": "9.0.0", "build": "900", "source_sha": "1111111111111111111111111111111111111111", "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400", "owner": "Example evidence owner", "reference": "https://example.invalid/synthetic/evidence-review"}
+}
