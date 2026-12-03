@@ -34,12 +34,38 @@ unchanged `canContinue` getter from `OnboardingViewModel.swift` with a fake perm
 at the Permissions step. The expected and observed control was **enabled** with Microphone
 granted and Accessibility false. The expected and observed denial was **disabled** with
 Microphone denied and Accessibility false. An undetermined microphone also left it disabled.
-Each case ran once. The existing hosted onboarding suite could not start because Xcode lacked
-write access to its SwiftPM manifest cache. Its result is blocked.
+Each source probe case ran once.
 
 This isolates one mechanism for a disabled Continue button in the reviewed source. The original user
 report could describe a different prompt or stage, and the shipping binary is still unmapped.
 See [VF-01](https://github.com/artemsemdev/VoxFlow/issues/278) before assigning a root cause.
+
+## Automated validation in Xcode
+
+Xcode 27.2 ran the application-hosted tests in an isolated worktree on the Mac above.
+The run recorded **788 passed, 57 skipped, zero failures**. A command-line attempt stopped
+at SwiftPM sandbox setup before any tests ran. The same project ran from the Xcode app.
+
+| Evidence from the host run | Passed |
+| --- | ---: |
+| Onboarding view model, including Store-scope microphone grant/denial, model download and completion | 22 |
+| Files state, queue, result navigation and automatic exports | 16 |
+| Export coordinator, including a real temporary TXT output and destination failure handling | 7 |
+| Input security-scope lifetime using a fake URL accessor | 1 |
+| Menu bar view model, including opening the main window, History and Settings | 13 |
+| Dictionary including Contacts denial via fake authorization | 21 |
+| Notifications including background completion and click routing via a fake poster | 11 |
+
+A second Xcode run used `VoxFlowSpeechTests` and the installed Whisper Small model with
+`VOXFLOW_E2E_MODEL`. It recorded **56 passed, two skipped and three failed**. The baseline
+19 synthetic-audio scenarios and cancellation recovery passed, including recognition and export
+to temporary TXT, SRT, VTT, JSON and Markdown files. The three failures reproduced the existing
+strict phrase mismatches in the additional long Russian `incident`, `explanation` and `proposal`
+cases. [Baseline test setup](../testing/transcription-e2e.md) · [Known Small failures](../testing/russian-longform-e2e.md)
+
+The host run uses simulated grants and disposable data. The recognition run uses synthetic files
+and the real speech engine. The signed Store application's launch, system prompt, Finder Open With
+and recovery on the prepared account remain the public build checks below.
 
 ## Public build scenarios
 
