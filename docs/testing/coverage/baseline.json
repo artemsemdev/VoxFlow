@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "reviewer": "Codex",
+  "desktop_baseline": {
+    "unique_cases": 1345,
+    "case_results": {
+      "Passed": 1280,
+      "Skipped": 65
+    },
+    "parameterized_cases_with_arguments_reported": 81,
+    "parameterized_invocations_reported": 251,
+    "result_entries_including_arguments": {
+      "Passed": 1450,
+      "Skipped": 65
+    },
+    "source_revision": "96e505db1b1d95ca82e729c153b61bbe5ee65dbe",
+    "edition": "desktop",
+    "version": "2.1.2",
+    "build": "6",
+    "recorded_on": "2026-12-04",
+    "scheme": "VoxFlow",
+    "configuration": "Debug",
+    "app_store_condition": false,
+    "xcode": "27.2 (27B52)",
+    "os": "macOS 27.0.1 (26A434)",
+    "architecture": "arm64",
+    "models": {
+      "whisper": {
+        "asset": "ggml-small.bin",
+        "family": "Whisper Small",
+        "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
+      },
+      "styling": {
+        "asset": "qwen2.5-3b-instruct-q4_k_m.gguf",
+        "family": "Qwen 2.5 3B Instruct Q4_K_M",
+        "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+      },
+      "vad": {
+        "asset": "ggml-silero-v6.2.0.bin",
+        "family": "Silero VAD 6.2.0",
+        "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
+      }
+    },
+    "fixture_git_trees": {
+      "VoxFlowTests": "e33b1106c4eb3d8bf73fc55021e02ee58078b35b",
+      "VoxFlowKit/Tests": "d2f56d31c1c0c321a1513dd64ff221ae3ce709eb"
+    },
+    "production_reported_totals": {
+      "reported": 234,
+      "duplicate_paths": 59,
+      "covered_lines": 13447,
+      "executable_lines": 25563,
+      "unreported": 24,
+      "conflicted_paths": 0
+    },
+    "production_lines_file": "desktop-lines.tsv"
+  },
+  "historical_desktop": {
+    "unique_cases": 1334,
+    "case_results": {
+      "Passed": 1269,
+      "Skipped": 65
+    },
+    "parameterized_cases_with_arguments_reported": 81,
+    "parameterized_invocations_reported": 251,
+    "result_entries_including_arguments": {
+      "Passed": 1439,
+      "Skipped": 65
+    },
+    "source_revision": "a18bd80305cd40f378512a2da53c5e3bf5170ede",
+    "edition": "desktop",
+    "version": "2.1.2",
+    "build": "7",
+    "recorded_on": "2026-11-14",
+    "scheme": "VoxFlow",
+    "configuration": "Debug",
+    "app_store_condition": false,
+    "xcode": "27.2 (27B52)",
+    "os": "macOS 27.0.1 (26A434)",
+    "architecture": "arm64",
+    "models": {
+      "whisper": {
+        "asset": "ggml-small.bin",
+        "family": "Whisper Small",
+        "sha256": null
+      },
+      "styling": {
+        "asset": "qwen2.5-3b-instruct-q4_k_m.gguf",
+        "family": "Qwen 2.5 3B Instruct Q4_K_M",
+        "sha256": null
+      },
+      "vad": {
+        "asset": "ggml-silero-v6.2.0.bin",
+        "family": "Silero VAD 6.2.0",
+        "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
+      }
+    },
+    "fixture_git_trees": {
+      "VoxFlowTests": "9b5df3e4f2ba6195d56fe1366a242f0c25c07bd7",
+      "VoxFlowKit/Tests": "27e4453fcfc64d7cef825fc273168ec7ff654fa5"
+    },
+    "scope": "historic Desktop hotfix skip comparison"
+  },
+  "store": {
+    "edition": "store",
+    "version": "2.1.1",
+    "build": "5",
+    "scheme": "VoxFlowStore",
+    "app_store_condition": true,
+    "source_revision": null,
+    "coverage": null,
+    "tests": null,
+    "reason": "No instrumented Store test run. The Store scheme has no Test action."
+  },
+  "desktop_module_lines": {
+    "VoxFlow": {"reported": 157, "duplicate_paths": 0, "covered_lines": 7753, "executable_lines": 19116, "unreported": 2},
+    "VoxFlowAudio": {"reported": 12, "duplicate_paths": 12, "covered_lines": 481, "executable_lines": 969},
+    "VoxFlowAudioBridge": {"unreported": 1, "duplicate_paths": 0},
+    "VoxFlowCore": {"unreported": 20, "duplicate_paths": 0},
+    "VoxFlowDictation": {"reported": 9, "duplicate_paths": 9, "covered_lines": 1300, "executable_lines": 1341, "unreported": 1},
+    "VoxFlowFiles": {"reported": 13, "duplicate_paths": 13, "covered_lines": 529, "executable_lines": 567},
+    "VoxFlowLLM": {"reported": 3, "duplicate_paths": 0, "covered_lines": 424, "executable_lines": 438},
+    "VoxFlowMCP": {"reported": 10, "duplicate_paths": 10, "covered_lines": 460, "executable_lines": 465},
+    "VoxFlowModels": {"reported": 7, "duplicate_paths": 7, "covered_lines": 434, "executable_lines": 469},
+    "VoxFlowSpeech": {"reported": 3, "duplicate_paths": 0, "covered_lines": 686, "executable_lines": 694},
+    "VoxFlowStorage": {"reported": 12, "duplicate_paths": 0, "covered_lines": 814, "executable_lines": 928},
+    "VoxFlowStyling": {"reported": 8, "duplicate_paths": 8, "covered_lines": 566, "executable_lines": 576}
+  }
+}

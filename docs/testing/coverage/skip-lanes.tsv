@@ -1,0 +1,15 @@
+lane_id	reason	owner	required_lane	evidence_deadline
+AX-CHROMIUM	VOXFLOW_AX_EDITOR_CHECK disabled	macOS QA	Desktop signed host, Chromium, Accessibility grant and disposable editor	Before Desktop insertion acceptance under D01
+AX-CARET	VOXFLOW_AX_CARET_CHECK disabled	macOS QA	Desktop signed host with TextEdit, Accessibility grant and disposable editor	Before Desktop snippet acceptance under D01
+AX-TEXTEDIT	VOXFLOW_AX_LIVE_CHECK disabled	macOS QA	Desktop signed host with TextEdit, Accessibility grant and disposable editor	Before Desktop insertion acceptance under D01
+BOOKMARK	VOXFLOW_BOOKMARK_CHECK disabled	Files engineer	Signed Store sandbox with a disposable user-selected output folder	Before signed file and export acceptance in #286
+KEYCHAIN	VOXFLOW_KEYCHAIN_TESTS disabled	Storage engineer	Disposable host keychain on a signed app	Before candidate review in #295
+MCP-HTTP	VOXFLOW_MCP_INTEGRATION disabled	MCP engineer	Local real loopback with an available port and synthetic stores	Before candidate review in #295
+MCP-MODEL	Loopback lane disabled, with model and free-port prerequisites	MCP engineer	Local real loopback, pinned installed Whisper model and synthetic fixture	Before candidate review in #295
+MIC-HARDWARE	VOXFLOW_MIC_TESTS disabled	macOS QA	Opt-in Desktop audio hardware with disposable samples	Before signed audio evidence in #300
+SECURE-ENCLAVE	VOXFLOW_SE_TESTS disabled	Storage engineer	Physical Apple silicon Mac and disposable key material	Before candidate review in #295
+SPEECH-E2E	VOXFLOW_E2E_MODEL is unset	Speech QA	Pinned Whisper model and repository synthetic fixtures	Before transcription and export acceptance in #286
+SPEECH-NOISE	VOXFLOW_NOISE_REGRESSION_AUDIO is unset	Speech QA	Private authorized regression sample or approved synthetic replacement plus installed model	Before the release evidence decision in #300
+STORE-VISUAL	VOXFLOW_RENDER disabled	macOS QA	Hosted Store view render with synthetic content, plus signed Store review	Before Store UI acceptance in #286
+VISUAL	VOXFLOW_RENDER disabled	macOS QA	Native render lane with disposable fixture stores	Before the release evidence decision in #300
+VISUAL-POPOVER	VOXFLOW_RENDER and VOXFLOW_CAPTURE_POPOVERS disabled	macOS QA	Native macOS window and popover inspection on a test account	Before the release evidence decision in #300
