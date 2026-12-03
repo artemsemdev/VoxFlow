@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "source_revision": "75f5baae20ddeca17c7d50c3883f71e9d9addddd",
+  "advertising": {
+    "store-listing": {"edition": "store", "title": "Public Mac App Store listing (Germany)", "url": "https://apps.apple.com/de/app/voxflow-offline-transcription/id6829487308?mt=12", "checked": "2026-12-03"},
+    "store-guide": {"edition": "store", "title": "Store preparation and product scope", "path": "docs/app-store/README.md"},
+    "desktop-readme": {"edition": "desktop", "title": "Desktop product README", "path": "README.md"},
+    "desktop-mcp-runbook": {"edition": "desktop", "title": "Desktop MCP client runbook", "path": "docs/runbooks/connect-an-mcp-client.md"}
+  },
+  "builds": {
+    "store-2.1.1-5": {"edition": "store", "version": "2.1.1", "build": "5", "revision": null, "path": "docs/app-store/README.md", "title": "Store candidate 2.1.1 (5)"},
+    "desktop-2.1.2-6": {"edition": "desktop", "version": "2.1.2", "build": "6", "revision": "ad3028af02235a8552a4385b7ff7ee2d1f395cb2", "path": "docs/delivery/2.1.2.md", "title": "Desktop release 2.1.2 (6)"}
+  },
+  "features": [
+    { "id": "SETUP-01", "status": "active", "name": "Onboarding",
+      "outcome": "Complete first-run setup, choose a hotkey mode and install a speech model. Try dictation in a scratchpad without saving it.",
+      "editions": {
+        "store": {"source": "present", "scope": "First-run Continue requires Microphone and omits the Accessibility step.", "advertised": {"store-listing": "Practice is excluded from History", "store-guide": "Scratchpads are practice areas"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "First-run Continue requires Microphone. Skip Accessibility via the clipboard choice.", "advertised": {"desktop-readme": "Five-step setup and scratchpad"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"microphone": {"editions": ["store", "desktop"], "when": "Advance the current permissions step."}},
+        "optional": {"accessibility": {"editions": ["desktop"], "when": "Enable Desktop insertion during setup. The clipboard option advances setup without the grant."}}
+      },
+      "dependencies": ["PERM-01", "MODEL-01", "VOICE-01"],
+      "source": ["VoxFlow/App/AppDelegate.swift", "VoxFlow/Onboarding/OnboardingViewModel.swift", "VoxFlow/Onboarding/OnboardingWindow.swift"],
+      "unknowns": ["A fresh-install route to Files with Microphone denied is unverified. Shared onboarding closes the main window and gates Continue."],
+      "issues": [279, 280]
+    },
+    { "id": "PERM-01", "status": "active", "name": "Permissions",
+      "outcome": "See and manage the grants used by each workflow.",
+      "editions": {
+        "store": {"source": "present", "scope": "Native editor path uses no Accessibility check, prompt or global input hook.", "advertised": {"store-guide": "No Accessibility for the Store editor; files do not need Microphone"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "System-wide hooks and external insertion use Accessibility. Onboarding can continue with clipboard.", "advertised": {"desktop-readme": "Desktop dictation uses Microphone and Accessibility; Contacts is optional"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"microphone": {"editions": ["store", "desktop"], "when": "Capture live audio or advance the current onboarding permission step."}, "accessibility": {"editions": ["desktop"], "when": "Use global shortcuts, external insertion or typed snippet expansion."}},
+        "optional": {"contacts": {"editions": ["store", "desktop"], "when": "Import names on request."}, "notifications": {"editions": ["store", "desktop"], "when": "Receive completion alerts."}}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/System/AppCapabilities.swift", "VoxFlow/Dictation/Permissions.swift", "VoxFlow/Dictation/PreflightBuilder.swift", "StoreDistribution/VoxFlowStore.entitlements"],
+      "unknowns": ["Live permission-state transitions, file grants and recovery are open for the edition contract."],
+      "issues": [279, 280, 144]
+    },
+    { "id": "FILE-01", "status": "active", "name": "Import and queue",
+      "outcome": "Open or drop audio/video and queue files with progress, a duration warning and stop or retry actions.",
+      "editions": {
+        "store": {"source": "present", "scope": "Retains selected input scope through queued work and retries.", "advertised": {"store-listing": "Audio or video import and queue", "store-guide": "Scoped access for queued work and retries"}, "verified": {"store-2.1.1-5": "Native import with synthetic audio."}},
+        "desktop": {"source": "present", "scope": "File menu, window drop and Finder/Dock routes.", "advertised": {"desktop-readme": "Window or Dock drop, Finder and File Open"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"fileRead": {"editions": ["store", "desktop"], "when": "Read the selected file. Store uses a security-scoped grant for external input."}},
+        "optional": {}
+      },
+      "dependencies": ["SPEECH-01"],
+      "source": ["VoxFlow/App/AppDelegate.swift", "VoxFlow/Files/FilesViewModel.swift", "VoxFlow/Files/FileInputAccess.swift"],
+      "unknowns": ["Microphone is absent from the queue path. Fresh-launch access still depends on SETUP-01. Store entry-point parity remains unverified."],
+      "issues": [280, 145]
+    },
+    { "id": "EXPORT-01", "status": "active", "name": "Transcript export",
+      "outcome": "Save or re-export TXT, SRT, VTT, JSON or Markdown with the available timestamp options.",
+      "editions": {
+        "store": {"source": "present", "scope": "Container Transcripts by default. A chosen external folder uses a scoped bookmark.", "advertised": {"store-listing": "All five formats and output-folder choice", "store-guide": "Sandbox or user-selected folder"}, "verified": {"store-2.1.1-5": "TXT written to the sandbox output folder."}},
+        "desktop": {"source": "present", "scope": "Defaults to ~/Transcripts. A selected folder is restored by bookmark.", "advertised": {"desktop-readme": "Five formats and re-export without recognition"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"fileWrite": {"editions": ["store", "desktop"], "when": "Write to the destination. A custom external output folder uses user-selected scoped access."}},
+        "optional": {}
+      },
+      "dependencies": ["FILE-01"],
+      "source": ["VoxFlowKit/Sources/VoxFlowCore/OutputFormat.swift", "VoxFlow/Files/ExportCoordinator.swift", "VoxFlow/Files/OutputFolderBookmarks.swift"],
+      "unknowns": ["Only Store TXT has native candidate evidence here. All formats, custom-folder relaunch and stale-scope fallback remain unverified on an identified Store release."],
+      "issues": [280, 105]
+    },
+    { "id": "MODEL-01", "status": "active", "name": "Model lifecycle",
+      "outcome": "Download, pause, resume, verify and manage local models. Select a speech model and use it offline.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared management UI and isolated storage. Store entitlements allow model downloads.", "advertised": {"store-listing": "Downloads enable offline use and optional model-based styling"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared loader serves Files and dictation. Style model has its own lifecycle.", "advertised": {"desktop-readme": "Install, pause/resume, verify and remove models"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Settings/ModelsViewModel.swift", "VoxFlowKit/Sources/VoxFlowModels/ModelStore.swift", "VoxFlow/Dictation/ModelLoader.swift", "VoxFlow/Styling/StyleModelLoader.swift"],
+      "unknowns": ["Downloads need network access and free disk space. Candidate evidence does not establish pause, resume, corrupted download or low-space behavior for each edition."],
+      "issues": [105, 280, 145]
+    },
+    { "id": "VOICE-01", "status": "active", "name": "In-app dictation",
+      "outcome": "Use push-to-talk or hands-free capture in VoxFlow, see Flow Bar status and keep the result via the editor or clipboard.",
+      "editions": {
+        "store": {"source": "present", "scope": "Local shortcuts and native editor. Capture is scoped to the VoxFlow process.", "advertised": {"store-listing": "Push-to-talk and hands-free in VoxFlow fields; shortcuts while active", "store-guide": "Local shortcuts, native insertion and clipboard fallback after editor changes"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "VoxFlow practice editors use the Desktop dictation path. Practice is final-only.", "advertised": {"desktop-readme": "Onboarding and History practice are final-only"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"microphone": {"editions": ["store", "desktop"], "when": "Record speech."}, "accessibility": {"editions": ["desktop"], "when": "Use the Desktop shortcut and editor insertion path."}},
+        "optional": {}
+      },
+      "dependencies": ["PERM-01", "SPEECH-01"],
+      "source": ["VoxFlow/App/AppServices.swift", "VoxFlow/Dictation/InAppTextInserter.swift", "VoxFlow/Dictation/PreflightBuilder.swift", "VoxFlow/FlowBar/FlowBarPresenter.swift"],
+      "unknowns": ["Store microphone prompts and real push-to-talk or hands-free capture were still pending in the candidate record."],
+      "issues": [280, 137]
+    },
+    { "id": "VOICE-02", "status": "active", "name": "External insertion",
+      "outcome": "Dictate into an eligible editor in another app and retain a clipboard copy when insertion cannot finish.",
+      "editions": {
+        "store": {"source": "absent", "scope": "External insertion is outside Store scope.", "advertised": {"store-listing": "External insertion excluded", "store-guide": "Capture and insertion inside VoxFlow"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Desktop Accessibility path supports live or final delivery depending on the target.", "advertised": {"desktop-readme": "System-wide dictation, external insertion and clipboard fallback"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"microphone": {"editions": ["desktop"], "when": "Record speech."}, "accessibility": {"editions": ["desktop"], "when": "Use the system-wide shortcut and insert in another app."}},
+        "optional": {}
+      },
+      "dependencies": ["PERM-01", "SPEECH-01"],
+      "source": ["VoxFlow/App/AppServices.swift", "VoxFlow/Dictation/FnKeyMonitor.swift", "VoxFlow/Dictation/AccessibilityTextInserter.swift", "VoxFlow/Dictation/LiveAccessibilityInsertion.swift"],
+      "unknowns": ["Accessibility revocation and target-specific fallback remain hardware-review cases. Clipboard fallback does not imply a global shortcut works without Accessibility."],
+      "issues": [137, 144, 280]
+    },
+    { "id": "AUDIO-01", "status": "active", "name": "Microphone routing",
+      "outcome": "Select System Default or a specific input, test it with in-memory playback, and adjust voice processing or silence-stop.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared Audio settings. The Store composition uses an unmonitored microphone-use provider.", "advertised": {}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared Audio settings plus a CoreAudio microphone occupancy provider.", "advertised": {"desktop-readme": "Selectable input, microphone test and voice-processing controls"}, "verified": {"desktop-2.1.2-6": "Two Settings record/playback tests with selected USB input and Bluetooth defaults. Noise suppression off."}}
+      },
+      "permissions": {
+        "required": {"microphone": {"editions": ["store", "desktop"], "when": "Record or run the microphone test. Choosing a route alone does not capture."}},
+        "optional": {}
+      },
+      "dependencies": ["PERM-01"],
+      "source": ["VoxFlow/Settings/AudioSettingsView.swift", "VoxFlow/Settings/MicrophoneTestController.swift", "VoxFlow/App/AppServices.swift", "VoxFlowKit/Sources/VoxFlowAudio/MicrophoneSource.swift"],
+      "unknowns": ["Store routing, hot-unplug and voice-processing hardware combinations are unverified."],
+      "issues": [139, 163, 239, 280]
+    },
+    { "id": "SPEECH-01", "status": "active", "name": "Local recognition",
+      "outcome": "Turn audio into text locally with a downloaded Whisper model, language selection or detection, and timestamps for files.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared on-device engine.", "advertised": {"store-listing": "On-device recognition after model download", "store-guide": "Local recognition is in the verification plan"}, "verified": {"store-2.1.1-5": "Whisper small recognized synthetic narration from an imported file."}},
+        "desktop": {"source": "present", "scope": "Shared Whisper engine with voice activity detection and scheduled file and dictation work.", "advertised": {"desktop-readme": "Local Whisper, voice activity detection and timed file windows"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": ["MODEL-01"],
+      "source": ["VoxFlowKit/Sources/VoxFlowSpeech/WhisperCppEngine.swift", "VoxFlowKit/Sources/VoxFlowFiles/FileTranscriber.swift", "VoxFlowKit/Sources/VoxFlowDictation/WindowedTranscriber.swift"],
+      "unknowns": ["Recognition quality by language and real concurrent file plus microphone workloads are unverified here."],
+      "issues": [145, 105]
+    },
+    { "id": "HIST-01", "status": "active", "name": "Dictation history",
+      "outcome": "Browse, search, filter, edit, copy or delete saved text. Use Undo and view available confidence and cleanup annotations.",
+      "editions": {
+        "store": {"source": "present", "scope": "Local History in a separate container and Keychain namespace.", "advertised": {"store-listing": "Saved dictation history", "store-guide": "Shared History screen in a separate container"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Local History with original and inserted text, and per-app filtering.", "advertised": {"desktop-readme": "Search, group, edit and copy saved dictations"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/History/HistoryViewModel.swift", "VoxFlow/Dictation/HistoryWriter.swift", "VoxFlow/System/AppKeychainNamespace.swift"],
+      "unknowns": ["Full Store search, editing, encryption and retention behavior are unverified on the listed build."],
+      "issues": [159, 280]
+    },
+    { "id": "DICT-01", "status": "active", "name": "Dictionary",
+      "outcome": "Manage local words and phonetic hints for recognition. Import Contacts names if desired.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared local dictionary and optional Contacts workflow.", "advertised": {"store-listing": "Local dictionary and optional Contacts names", "store-guide": "Shared Dictionary screen"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared local dictionary and optional Contacts workflow.", "advertised": {"desktop-readme": "Local vocabulary and optional Contacts import"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {"contacts": {"editions": ["store", "desktop"], "when": "Grant access only to import names. Manual entries require no Contacts access."}}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Content/Dictionary/DictionaryViewModel.swift", "VoxFlow/Content/Dictionary/ContactsImport.swift", "VoxFlow/App/AppServices.swift"],
+      "unknowns": ["Contacts authorization, denied or revoked behavior and recognition impact are unverified here."],
+      "issues": [105, 150, 280]
+    },
+    { "id": "SNIP-01", "status": "active", "name": "Snippets",
+      "outcome": "Manage reusable triggers and placeholders, then expand them in typed text or spoken dictation.",
+      "editions": {
+        "store": {"source": "present", "scope": "Typed expansion is local to VoxFlow. App pickers offer VoxFlow.", "advertised": {"store-listing": "Reusable snippets", "store-guide": "Native typed expansion inside VoxFlow"}, "verified": {"store-2.1.1-5": "Native typed snippet expansion in the candidate."}},
+        "desktop": {"source": "present", "scope": "Typed expansion in eligible external fields and app-scoped rules.", "advertised": {"desktop-readme": "Typed or spoken expansion and placeholders"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {"accessibility": {"editions": ["desktop"], "when": "Expand typed snippets in external editors."}},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Content/Snippets/InAppTypedSnippetMonitor.swift", "VoxFlow/Content/Snippets/TypedSnippetMonitor.swift", "VoxFlow/Styling/StyledTranscriber.swift", "VoxFlow/Settings/InAppInstalledApps.swift"],
+      "unknowns": ["Spoken expansion inherits dictation grants. Store candidate check covers typed expansion only."],
+      "issues": [150, 105]
+    },
+    { "id": "STYLE-01", "status": "active", "name": "Writing styles",
+      "outcome": "Choose a tone, use rule cleanup or an optional local style model, and re-style saved text or eligible file results.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared cleanup pipeline. Per-app style pickers are limited to VoxFlow.", "advertised": {"store-listing": "Writing styles and optional downloadable local rewriting", "store-guide": "Shared Styles screen"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared cleanup pipeline and per-app overrides.", "advertised": {"desktop-readme": "Rule and local LLM styling; the Files claims conflict"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Content/Styles/StylesViewModel.swift", "VoxFlow/Styling/Restyler.swift", "VoxFlow/Files/ResultViewModel.swift", "VoxFlowKit/Sources/VoxFlowStyling/LlamaStyler.swift"],
+      "unknowns": ["README describes short-file LLM cleanup and also calls Files rules-only. The short-result source path can request LLM cleanup, with rules as fallback. Build parity is unverified."],
+      "issues": [154, 150]
+    },
+    { "id": "UI-01", "status": "active", "name": "Navigation",
+      "outcome": "Reach Home, History, Dictionary, Snippets, Styles, Files and Settings from the sidebar or app shortcuts.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shares seven destinations and six Settings tabs.", "advertised": {"store-guide": "Seven shared screens"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shares seven destinations and six Settings tabs.", "advertised": {"desktop-readme": "Sidebar and Settings navigation"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/App/VoxFlowApp.swift", "VoxFlow/MainWindow/SidebarPage.swift", "VoxFlow/Settings/SettingsTab.swift"],
+      "unknowns": ["Store keyboard navigation and main-window access on a fresh install with a denied grant are unverified."],
+      "issues": [105, 280]
+    },
+    { "id": "MCP-01", "status": "active", "name": "Local integrations",
+      "outcome": "Use a local client to call file transcription, dictation or history search where the transport and tool are available.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared HTTP Settings, loopback listener and stdio launch code. Both transports unverified in a signed Store build.", "advertised": {"store-guide": "Optional disabled-by-default local MCP; client approval described, transports unspecified"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Opt-in loopback HTTP with client approval and client-launched native stdio.", "advertised": {"desktop-readme": "Tokened loopback HTTP and native stdio are described", "desktop-mcp-runbook": "Desktop HTTP and client-launched stdio setup"}, "verified": {"desktop-2.1.2-6": "Historical arm64 HTTP integration suite and signed stdio initialize/list/ping/error/EOF smoke. Per-tool release availability unverified."}}
+      },
+      "permissions": {
+        "required": {"fileRead": {"editions": ["store", "desktop"], "when": "Transcribe-file requires readable input within path policy and sandbox limits."}, "microphone": {"editions": ["store", "desktop"], "when": "Dictate needs live capture authorization."}},
+        "optional": {}
+      },
+      "dependencies": ["PERM-01", "SPEECH-01", "HIST-01"],
+      "source": ["VoxFlow/App/VoxFlowApp.swift", "VoxFlow/App/AppServices.swift", "VoxFlow/MCP/LoopbackListener.swift", "VoxFlow/MCP/MCPStdioHost.swift", "VoxFlow/MCP/MCPToolRunner.swift", "StoreDistribution/VoxFlowStore.entitlements"],
+      "unknowns": ["Store guide describes optional MCP, while the public listing is silent. Verify each transport and tool under the signed sandbox, including file access and the in-app preflight guard for dictation. Historical Desktop tests do not establish installed client or tool availability."],
+      "issues": [165, 211, 280]
+    },
+    { "id": "LIFE-01", "status": "active", "name": "Upgrade and quit",
+      "outcome": "Keep edition-local state across an update and choose whether to finish active work, quit immediately or cancel.",
+      "editions": {
+        "store": {"source": "present", "scope": "Separate sandbox container and Keychain namespace. Shared quit coordinator.", "advertised": {"store-listing": "Local data and settings start empty on a new installation", "store-guide": "Separate bundle, container and Keychain from Desktop"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared quit coordinator. README identifies signing, notarization and auto-update as distribution gaps.", "advertised": {"desktop-readme": "Quit choices and distribution gaps"}, "verified": {"desktop-2.1.2-6": "Local bundle replacement preserved designated requirement, grants, preferences, models and History."}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/App/AppDelegate.swift", "VoxFlow/App/QuitCoordinator.swift", "VoxFlow/System/AppKeychainNamespace.swift", "app-store.yml", "project.yml"],
+      "unknowns": ["Store listing and pre-review repository docs are out of sync. The published Store version/build, cross-edition migration and active-work Store quit are unverified."],
+      "issues": [305, 105]
+    },
+    { "id": "RESULT-01", "status": "active", "name": "Transcript review",
+      "outcome": "Inspect and search a completed transcript, change segment length, then copy, save or reveal its output.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared result view. Sandbox access applies to saved external output.", "advertised": {"store-listing": "Inspect transcript before export"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared result view and segmentation.", "advertised": {"desktop-readme": "Search, segmentation, copy, Save as and Reveal in Finder"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {"fileWrite": {"editions": ["store", "desktop"], "when": "Choose a writable destination when saving a new copy."}}
+      },
+      "dependencies": ["FILE-01", "EXPORT-01"],
+      "source": ["VoxFlow/Files/TranscriptResultView.swift", "VoxFlow/Files/ResultViewModel.swift"],
+      "unknowns": ["Store result actions and segmentation are unverified as a complete workflow."],
+      "issues": [154, 105]
+    },
+    { "id": "HOTKEY-01", "status": "active", "name": "Shortcut customization",
+      "outcome": "Record shortcuts for push-to-talk, hands-free, cancel and re-insert last, and see known conflicts.",
+      "editions": {
+        "store": {"source": "present", "scope": "Local monitor handles events while VoxFlow is active.", "advertised": {"store-listing": "Shortcuts while VoxFlow is active", "store-guide": "Local shortcuts"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Global monitor handles shortcuts when Accessibility allows it.", "advertised": {"desktop-readme": "Configurable bindings, conflicts and re-insert last"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {"accessibility": {"editions": ["desktop"], "when": "Run bindings globally. Recording the binding inside Settings uses local input."}}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Settings/HotkeysSettingsView.swift", "VoxFlow/Settings/ShortcutRecorderModel.swift", "VoxFlow/Dictation/FnKeyMonitor.swift"],
+      "unknowns": ["Store rebinding and re-insertion are unverified on a signed Store build."],
+      "issues": [162, 280]
+    },
+    { "id": "HOME-01", "status": "active", "name": "Home dashboard",
+      "outcome": "See usage statistics, recent dictations, a weekly chart and readiness for dictation.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared Home. Readiness excludes Accessibility.", "advertised": {"store-guide": "Home screen included"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared Home. Readiness includes Accessibility.", "advertised": {"desktop-readme": "Setup status, recent dictations and activity stats"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": ["HIST-01", "PERM-01"],
+      "source": ["VoxFlow/Home/HomePage.swift", "VoxFlow/Home/HomeViewModel.swift", "VoxFlow/Home/StatsService.swift"],
+      "unknowns": ["Readiness card transitions after permission or model changes remain unverified on the Store candidate."],
+      "issues": [105, 280]
+    },
+    { "id": "MENU-01", "status": "active", "name": "Menu bar controls",
+      "outcome": "Open VoxFlow, History or Settings, see capture and download status, change language, and pause or resume dictation.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared menu bar UI. Local capture scope still applies.", "advertised": {}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared menu bar UI with quick access outside the main window.", "advertised": {"desktop-readme": "Menu bar status, quick actions and one-hour pause"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": ["UI-01", "HOME-01"],
+      "source": ["VoxFlow/App/VoxFlowApp.swift", "VoxFlow/MenuBar/MenuBarViewModel.swift", "VoxFlow/MenuBar/MenuBarView.swift"],
+      "unknowns": ["Store menu bar shortcuts and pause/resume behavior are unverified."],
+      "issues": [105, 162]
+    },
+    { "id": "NOTIFY-01", "status": "active", "name": "Completion notifications",
+      "outcome": "Get a notification for a completed model download or file job while the main window is away, and jump to the result.",
+      "editions": {
+        "store": {"source": "present", "scope": "Requests notification authorization on the first eligible background completion in a session.", "advertised": {}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Requests notification authorization on the first eligible background completion in a session.", "advertised": {"desktop-readme": "Background file or model completion alerts link back to the result"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {"notifications": {"editions": ["store", "desktop"], "when": "Deliver alerts and sounds. Jobs do not depend on the grant."}}
+      },
+      "dependencies": ["MODEL-01", "FILE-01"],
+      "source": ["VoxFlow/Notifications/NotificationCoordinator.swift", "VoxFlow/Notifications/UserNotifications+Posting.swift"],
+      "unknowns": ["Prompt timing and denied-notification effects on first launch are unverified on the public Store build."],
+      "issues": [279, 280]
+    },
+    { "id": "PRIV-01", "status": "active", "name": "Privacy controls",
+      "outcome": "Choose whether to retain and encrypt History, delete saved dictations, and exclude apps from recording.",
+      "editions": {
+        "store": {"source": "present", "scope": "Store container and namespace are separate. The app picker offers VoxFlow.", "advertised": {"store-listing": "On-device handling and retention control", "store-guide": "Separate Store data and Keychain"}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Privacy settings include other eligible apps.", "advertised": {"desktop-readme": "History toggle, encryption and retention"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {}
+      },
+      "dependencies": ["HIST-01"],
+      "source": ["VoxFlow/Settings/PrivacySettingsView.swift", "VoxFlow/Dictation/HistoryService.swift", "VoxFlow/Settings/InAppInstalledApps.swift"],
+      "unknowns": ["Store retention, encryption-key recovery and exclusions have no identified public-build test evidence here.", "Privacy displays a fixed zero requests despite model-download support. The metric's meaning and network behavior are unverified."],
+      "issues": [105, 280]
+    },
+    { "id": "PREF-01", "status": "active", "name": "General preferences",
+      "outcome": "Choose appearance, opacity, login behavior, menu bar visibility, sounds, Flow Bar position and dictation language.",
+      "editions": {
+        "store": {"source": "present", "scope": "Shared preferences and login-item control in the Store bundle.", "advertised": {}, "verified": {}},
+        "desktop": {"source": "present", "scope": "Shared preferences and login-item control in the Desktop bundle.", "advertised": {"desktop-readme": "Login, menu bar, sounds, appearance, opacity, Flow Bar position and language"}, "verified": {}}
+      },
+      "permissions": {
+        "required": {},
+        "optional": {"loginItem": {"editions": ["store", "desktop"], "when": "System login-item registration is used when the user enables launch at login."}}
+      },
+      "dependencies": [],
+      "source": ["VoxFlow/Settings/GeneralSettingsView.swift", "VoxFlow/Settings/GeneralViewModel.swift", "VoxFlow/System/LoginItem.swift"],
+      "unknowns": ["Launch-at-login registration and persistence after an upgrade are unverified on the public Store build."],
+      "issues": [105, 305]
+    }
+  ]
+}
