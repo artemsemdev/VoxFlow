@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "kind": "permission-traceability",
+  "catalog_revision": "f451adea85c8d7975a0343365d851dd67a64552b",
+  "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+  "scenarios": [
+    {
+      "id": "A01",
+      "title": "Clean file-only use",
+      "edition": "store",
+      "features": ["SETUP-01", "PERM-01", "FILE-01", "MODEL-01", "EXPORT-01"],
+      "requirements": ["VF03-MIC-01", "VF03-MDL-01", "VF03-FILE-01", "VF03-FILE-02"],
+      "issues": [282, 286],
+      "prerequisites": "Fresh standard account, unopened Store candidate, undecided microphone and synthetic audio.",
+      "expected": "Use Files reaches Models and Files, transcribes synthetic audio and writes a nonempty TXT without a mic request.",
+      "checks": [
+        {"id": "A01-WELCOME-COMPONENT", "edition": "shared", "lane": "hosted", "evidence_type": "stubbed-component", "mandatory": false, "minimum_runs": 1, "required_artifacts": [], "test_id": "VoxFlowTests/OnboardingViewModelTests/freshState()", "source_path": "VoxFlowTests/OnboardingViewModelTests.swift", "status": "historical-pass", "evidence_ref": "docs/validation/279-store-first-launch.md#automated-validation-in-xcode", "gap_issue": null, "environment": "Desktop test host, Xcode 27.2/macOS 27.0.1 arm64, fake grants", "reviewer": "Agent source and Xcode result review"},
+        {"id": "A01-STORE-UI", "edition": "store", "lane": "ui", "evidence_type": "candidate-ui", "mandatory": true, "minimum_runs": 3, "required_artifacts": ["ui-result", "export"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 286, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"}
+      ]
+    },
+    {
+      "id": "A02",
+      "title": "Microphone denial then file export",
+      "edition": "store",
+      "features": ["SETUP-01", "PERM-01", "FILE-01", "MODEL-01", "EXPORT-01", "VOICE-01"],
+      "requirements": ["VF03-MIC-01", "VF03-MIC-03", "VF03-FILE-01", "VF03-FILE-02"],
+      "issues": [279, 282, 286],
+      "prerequisites": "Signed Store candidate, isolated standard account, undecided mic, synthetic file and a writable destination.",
+      "expected": "Deny Microphone, choose Use Files, confirm model readiness, import and export a nonempty TXT. Relaunch without a repeat prompt.",
+      "checks": [
+        {"id": "A02-PERMISSION-COMPONENT", "edition": "shared", "lane": "hosted", "evidence_type": "stubbed-component", "mandatory": false, "minimum_runs": 1, "required_artifacts": [], "test_id": "VoxFlowTests/OnboardingViewModelTests/inAppPermissions()", "source_path": "VoxFlowTests/OnboardingViewModelTests.swift", "status": "historical-pass", "evidence_ref": "docs/validation/279-store-first-launch.md#automated-validation-in-xcode", "gap_issue": null, "environment": "Desktop test host, Xcode 27.2/macOS 27.0.1 arm64, fake grants", "reviewer": "Agent source and Xcode result review"},
+        {"id": "A02-EXPORT-COMPONENT", "edition": "shared", "lane": "hosted", "evidence_type": "stubbed-component", "mandatory": false, "minimum_runs": 1, "required_artifacts": [], "test_id": "VoxFlowTests/ExportCoordinatorTests/exportsOnFinished()", "source_path": "VoxFlowTests/ExportCoordinatorTests.swift", "status": "historical-pass", "evidence_ref": "docs/validation/279-store-first-launch.md#automated-validation-in-xcode", "gap_issue": null, "environment": "Desktop test host, Xcode 27.2/macOS 27.0.1 arm64, fake grants", "reviewer": "Agent source and Xcode result review"},
+        {"id": "A02-STORE-UI", "edition": "store", "lane": "ui", "evidence_type": "candidate-ui", "mandatory": true, "minimum_runs": 3, "required_artifacts": ["ui-result", "relaunch"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 286, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"},
+        {"id": "A02-STORE-SIGNED-GRANT", "edition": "store", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["prompt", "timeline"], "test_id": null, "source_path": null, "status": "blocked", "evidence_ref": null, "gap_issue": 279, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"},
+        {"id": "A02-STORE-EXPORT", "edition": "store", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["export", "artifact-digest"], "test_id": null, "source_path": null, "status": "blocked", "evidence_ref": null, "gap_issue": 286, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"}
+      ]
+    },
+    {
+      "id": "A03",
+      "title": "Resume or upgrade after interrupted onboarding",
+      "edition": "store",
+      "features": ["SETUP-01", "PERM-01", "FILE-01", "MODEL-01", "EXPORT-01", "HIST-01"],
+      "requirements": ["VF03-MIC-01", "VF03-MIC-03", "VF03-MDL-01"],
+      "issues": [282, 286],
+      "prerequisites": "Disposable earlier Store state with a saved Permissions step, persisted preferences and synthetic History.",
+      "expected": "Open or relaunch into a useful Files path while preserving existing state, without forcing a recording setup.",
+      "checks": [
+        {"id": "A03-STATE-COMPONENT", "edition": "shared", "lane": "hosted", "evidence_type": "stubbed-component", "mandatory": false, "minimum_runs": 1, "required_artifacts": [], "test_id": "VoxFlowTests/OnboardingViewModelTests/resumesAtPersistedStep()", "source_path": "VoxFlowTests/OnboardingViewModelTests.swift", "status": "historical-pass", "evidence_ref": "docs/validation/279-store-first-launch.md#automated-validation-in-xcode", "gap_issue": null, "environment": "Desktop test host, Xcode 27.2/macOS 27.0.1 arm64, fake grants", "reviewer": "Agent source and Xcode result review"},
+        {"id": "A03-STORE-UI", "edition": "store", "lane": "ui", "evidence_type": "candidate-ui", "mandatory": true, "minimum_runs": 3, "required_artifacts": ["ui-result", "state-assertions"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 286, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"}
+      ]
+    },
+    {
+      "id": "A04",
+      "title": "Settings return and two explicit recordings",
+      "edition": "store",
+      "features": ["SETUP-01", "PERM-01", "MODEL-01", "VOICE-01"],
+      "requirements": ["VF03-MIC-02", "VF03-MIC-03", "VF03-AX-02"],
+      "issues": [283, 286],
+      "prerequisites": "Signed Store candidate, denied microphone, an installed model and a disposable VoxFlow editor.",
+      "expected": "Grant in Settings and return. Recording remains idle until an explicit intent, and two explicit captures complete.",
+      "checks": [
+        {"id": "A04-STORE-UI", "edition": "store", "lane": "ui", "evidence_type": "candidate-ui", "mandatory": true, "minimum_runs": 3, "required_artifacts": ["ui-result", "two-captures"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 286, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"},
+        {"id": "A04-STORE-PHYSICAL", "edition": "store", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["prompt", "two-captures"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 283, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"}
+      ]
+    },
+    {
+      "id": "A05",
+      "title": "Restricted and revoked microphone",
+      "edition": "store",
+      "features": ["PERM-01", "FILE-01", "VOICE-01", "EXPORT-01"],
+      "requirements": ["VF03-MIC-04", "VF03-MIC-05"],
+      "issues": [283, 286],
+      "prerequisites": "Store candidate in a QA account with a managed restriction or a revocable grant and disposable recording work.",
+      "expected": "Restricted input explains the state. Revocation ends capture safely, preserves completed output and leaves Files usable.",
+      "checks": [
+        {"id": "A05-STORE-RESTRICTION", "edition": "store", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["restriction", "timeline"], "test_id": null, "source_path": null, "status": "blocked", "evidence_ref": null, "gap_issue": 283, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"},
+        {"id": "A05-STORE-REVOCATION", "edition": "store", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["revocation", "recovery"], "test_id": null, "source_path": null, "status": "blocked", "evidence_ref": null, "gap_issue": 283, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate", "reviewer": "macOS QA"}
+      ]
+    },
+    {
+      "id": "D01",
+      "title": "Desktop Accessibility clipboard recovery",
+      "edition": "desktop",
+      "features": ["PERM-01", "VOICE-02"],
+      "requirements": ["VF03-AX-01"],
+      "issues": [144],
+      "prerequisites": "Signed Desktop candidate, a disposable external editor and Desktop Accessibility grant to revoke.",
+      "expected": "External insertion stops. The transcript remains retrievable through clipboard recovery and the Settings action is usable.",
+      "checks": [
+        {"id": "D01-CLIPBOARD-COMPONENT", "edition": "desktop", "lane": "hosted", "evidence_type": "stubbed-component", "mandatory": false, "minimum_runs": 1, "required_artifacts": [], "test_id": "VoxFlowTests/OnboardingViewModelTests/continueWithClipboardAdvances()", "source_path": "VoxFlowTests/OnboardingViewModelTests.swift", "status": "historical-pass", "evidence_ref": "docs/validation/279-store-first-launch.md#automated-validation-in-xcode", "gap_issue": null, "environment": "Desktop test host, Xcode 27.2/macOS 27.0.1 arm64, fake grants", "reviewer": "Agent source and Xcode result review"},
+        {"id": "D01-DESKTOP-PHYSICAL", "edition": "desktop", "lane": "signed-device", "evidence_type": "signed-physical", "mandatory": true, "minimum_runs": 1, "required_artifacts": ["clipboard", "timeline"], "test_id": null, "source_path": null, "status": "gap", "evidence_ref": null, "gap_issue": 144, "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed desktop candidate", "reviewer": "macOS QA"}
+      ]
+    }
+  ]
+}
