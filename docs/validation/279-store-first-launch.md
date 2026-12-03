@@ -1,10 +1,10 @@
 # Store first-launch incident evidence
 
 This is the investigation record for [#279 (VF-02)](https://github.com/artemsemdev/VoxFlow/issues/279).
-Public-build reproduction is **blocked**. The signed Store installation and its source
-checkpoint are identified. The original reporter's prompt, last usable action and affected
-build remain unknown. The source probe reproduces a disabled Continue action at Permissions
-when Microphone is denied.
+Investigation outcome: **bounded, with the original report unconfirmed**. Public Store
+2.1.1 (5) received zero clean runs. The developer build reproduced the Permissions
+block and still processed a file through an alternate route. The successor's signed-device
+acceptance remains tracked by [#296](https://github.com/artemsemdev/VoxFlow/issues/296).
 
 ## Artifact and environment
 
@@ -82,34 +82,44 @@ The host run uses simulated grants and disposable data. The recognition run uses
 and the real speech engine. The full Desktop baseline and its separate Store gaps are in the
 [coverage report](../testing/coverage/README.md).
 
-## Public build scenarios
+## Developer build on 2026-12-04
 
-Run the granted control first. Use fresh test state for each denial so one previous choice cannot
-mask a later prompt. Use the repository's [synthetic English fixture](../../VoxFlowKit/Tests/VoxFlowSpeechTests/Fixtures/e2e-en.wav)
-for file import and TXT export. Record the stage, exact prompt and issuing app if a prompt is
-shown, last usable action, time and result. Keep any raw logs and account details private.
+Codex built `VoxFlowStore` Debug from [`develop` at `8a6484fe`](https://github.com/artemsemdev/VoxFlow/commit/8a6484fe243f3a05897841fffac842c097d5268b)
+with Xcode 27.2 on the arm64 Mac listed above. The app retained the Store sandbox
+and `APP_STORE` configuration. It used ad hoc signing plus an isolated bundle ID,
+display name and keychain namespace. The sandbox was fresh at launch. A local
+Whisper Small fixture was copied into the developer container to exercise recognition.
 
-| Scenario | Expected check | Result |
+| Developer check | Observed result |
+| --- | --- |
+| First launch and Permissions | XCUITest saw the welcome screen and reached Permissions once. Continue was disabled without a microphone grant. |
+| Native microphone prompt | XCUITest stopped while resolving the system dialog. The second request through the interface showed no dialog. Grant and denial outcomes remain unobserved on the developer app. |
+| Alternate Files route | On the Permissions screen, Command-O then Command-6 opened Files. The native picker imported the repository's synthetic WAV. |
+| Local recognition and export | One WAV completed. Files showed Done and wrote a 169-byte TXT in the developer sandbox. SHA-256 `3cd16f5826be1a7575171cfec7bd50062799698c7a7854523e78f1ccce350875`. |
+
+## Historical public-build matrix
+
+The public-build runner required a clean, dedicated standard macOS graphical
+session. No accessible session was available on the test host. The original
+reporter's version, prompt and last usable action remain unknown.
+
+| Historical scenario | Intended check | Public 2.1.1 (5) result |
 | --- | --- | --- |
-| Install and grant Microphone at first run | Reach Files through onboarding, install a speech model, import the synthetic file and write TXT. Record whether any prompt occurs before onboarding. | Blocked, 0 public runs |
-| Deny Microphone at first run | Record the Permissions step outcome and whether Files can be reached through normal navigation, reopen, relaunch, menu bar and Finder Open With. Try export and check recovery after changing Microphone in Settings. | Blocked, 0 public runs |
-| Decline Contacts if offered | Check that manual Dictionary entry and Files still work, and record how the optional import is recovered. | Blocked, 0 public runs |
-| Decline notifications if offered | Complete a background download or file job and check whether it still finishes and exports. | Blocked, 0 public runs |
-| Cancel file picker before selecting an input | Check that Files remains usable, the queue is unchanged and retry with a selected file can export. | Blocked, 0 public runs |
+| Install and grant Microphone at first run | Reach Files through onboarding, install a speech model, import the synthetic file and write TXT. Capture any earlier prompt. | Blocked, 0 runs |
+| Deny Microphone at first run | Record the Permissions step, normal navigation, reopen, relaunch, menu bar, Finder Open With, export and recovery in Settings. | Blocked, 0 runs |
+| Decline Contacts if offered | Check manual Dictionary entry and Files, then record how the optional import is recovered. | Blocked, 0 runs |
+| Decline notifications if offered | Complete a background download or file job and check whether it still finishes and exports. | Blocked, 0 runs |
+| Cancel file picker before selecting an input | Keep Files usable and the queue unchanged. Retry and check export. | Blocked, 0 runs |
 
 ## Disposition and follow-up
 
-The XCUITest public-build entry point rejects the active administrator session
-before launching VoxFlow or changing its authorization. A session check on
-2026-12-04 found no accessible logged-in standard graphical account. The
-public signed build remains unexecuted in a clean session.
-
-The incident remains open for its public-build control and denial runs. On a
-dedicated macOS test session, reproduce the matrix on Store 2.1.1 (5), recording
-navigation, relaunch, Settings recovery and export even when a prompt is absent.
-[#286](https://github.com/artemsemdev/VoxFlow/issues/286) covers the deterministic
-successor-candidate journeys. [#296](https://github.com/artemsemdev/VoxFlow/issues/296)
-owns signed-device permission evidence, including the before-fix comparison
-where possible. [#280](https://github.com/artemsemdev/VoxFlow/issues/280) records
-the already agreed permission contract. These follow-ups retain the live
-acceptance checks and their evidence requirements.
+The owner accepted the scoped investigation as complete for M1 and will ship
+a successor from `develop`. The open public-build results remain explicit
+historical gaps. [#282](https://github.com/artemsemdev/VoxFlow/issues/282) owns
+the file-only onboarding fix. [#286](https://github.com/artemsemdev/VoxFlow/issues/286)
+covers the deterministic successor-candidate journeys, including A02.
+[#296](https://github.com/artemsemdev/VoxFlow/issues/296) owns the live permission
+checks above on the signed successor before release, with a historical
+comparison where possible. That gate includes the granted control, independent
+denials, recovery and on-disk export. Keep the exact prompt, issuing app,
+build, macOS version, outcome and count in the signed QA matrix.
