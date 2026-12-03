@@ -1,0 +1,119 @@
+{
+  "scenario": "A02",
+  "requirement_revision": "092bdb2232cfc0ec15698f8efe072c0f93bf8400",
+  "requirements_to_checks": {
+    "VF03-MIC-01": [
+      "A02-PERMISSION-COMPONENT",
+      "A02-EXPORT-COMPONENT",
+      "A02-STORE-UI",
+      "A02-STORE-SIGNED-GRANT",
+      "A02-STORE-EXPORT"
+    ],
+    "VF03-MIC-03": [
+      "A02-PERMISSION-COMPONENT",
+      "A02-EXPORT-COMPONENT",
+      "A02-STORE-UI",
+      "A02-STORE-SIGNED-GRANT",
+      "A02-STORE-EXPORT"
+    ],
+    "VF03-FILE-01": [
+      "A02-PERMISSION-COMPONENT",
+      "A02-EXPORT-COMPONENT",
+      "A02-STORE-UI",
+      "A02-STORE-SIGNED-GRANT",
+      "A02-STORE-EXPORT"
+    ],
+    "VF03-FILE-02": [
+      "A02-PERMISSION-COMPONENT",
+      "A02-EXPORT-COMPONENT",
+      "A02-STORE-UI",
+      "A02-STORE-SIGNED-GRANT",
+      "A02-STORE-EXPORT"
+    ]
+  },
+  "checks_to_requirements": {
+    "A02-PERMISSION-COMPONENT": {
+      "scenario": "A02",
+      "requirements": [
+        "VF03-MIC-01",
+        "VF03-MIC-03",
+        "VF03-FILE-01",
+        "VF03-FILE-02"
+      ]
+    },
+    "A02-EXPORT-COMPONENT": {
+      "scenario": "A02",
+      "requirements": [
+        "VF03-MIC-01",
+        "VF03-MIC-03",
+        "VF03-FILE-01",
+        "VF03-FILE-02"
+      ]
+    },
+    "A02-STORE-UI": {
+      "scenario": "A02",
+      "requirements": [
+        "VF03-MIC-01",
+        "VF03-MIC-03",
+        "VF03-FILE-01",
+        "VF03-FILE-02"
+      ]
+    },
+    "A02-STORE-SIGNED-GRANT": {
+      "scenario": "A02",
+      "requirements": [
+        "VF03-MIC-01",
+        "VF03-MIC-03",
+        "VF03-FILE-01",
+        "VF03-FILE-02"
+      ]
+    },
+    "A02-STORE-EXPORT": {
+      "scenario": "A02",
+      "requirements": [
+        "VF03-MIC-01",
+        "VF03-MIC-03",
+        "VF03-FILE-01",
+        "VF03-FILE-02"
+      ]
+    }
+  },
+  "gaps": [
+    {
+      "id": "A02-STORE-UI",
+      "status": "gap",
+      "gap_issue": 286,
+      "lane": "ui",
+      "required_artifacts": [
+        "ui-result",
+        "relaunch"
+      ],
+      "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate",
+      "reviewer": "macOS QA"
+    },
+    {
+      "id": "A02-STORE-SIGNED-GRANT",
+      "status": "blocked",
+      "gap_issue": 279,
+      "lane": "signed-device",
+      "required_artifacts": [
+        "prompt",
+        "timeline"
+      ],
+      "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate",
+      "reviewer": "macOS QA"
+    },
+    {
+      "id": "A02-STORE-EXPORT",
+      "status": "blocked",
+      "gap_issue": 286,
+      "lane": "signed-device",
+      "required_artifacts": [
+        "export",
+        "artifact-digest"
+      ],
+      "environment": "Apple silicon Mac, macOS 15+; clean standard user; signed store candidate",
+      "reviewer": "macOS QA"
+    }
+  ]
+}
