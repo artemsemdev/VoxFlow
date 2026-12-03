@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "release-scope",
+  "synthetic": true,
+  "scope_id": "example-store-scope",
+  "edition": "store",
+  "target_version": "9.0.0",
+  "catalog_revision": "f451adea85c8d7975a0343365d851dd67a64552b",
+  "previous_published": {"version": "8.9.9", "build": "899", "bundle_id": "dev.artemsem.voxflow.store", "channel": "mac-app-store", "source_sha": null, "evidence": "https://example.invalid/synthetic/store-baseline"},
+  "inventory_policy": "inherit-active-edition-inventory",
+  "approval": {"status": "approved", "owner": "Example product owner", "reference": "https://example.invalid/synthetic/scope-review"},
+  "changes": [
+    {"id": "STORE-FILE-ACCESS", "feature_id": "PERM-01",
+     "kind": "changed", "issue": 282,
+     "acceptance": ["A02"], "summary": "Keep Files available after denying Microphone."},
+    {"id": "STORE-ROUTING", "feature_id": "AUDIO-01",
+     "kind": "deferred", "issue": 288,
+     "acceptance": [], "summary": "Defer the example audio routing change."}
+  ]
+}

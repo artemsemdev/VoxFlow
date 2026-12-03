@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "release-candidate",
+  "synthetic": true,
+  "candidate_id": "example-store-candidate-900",
+  "scope_id": "example-store-scope",
+  "edition": "store",
+  "catalog_revision": "f451adea85c8d7975a0343365d851dd67a64552b",
+  "source_sha": "1111111111111111111111111111111111111111",
+  "version": "9.0.0",
+  "build": "900",
+  "bundle_id": "dev.artemsem.voxflow.store",
+  "toolchain": {"xcode": "27.2", "sdk": "macOS 27.2", "architecture": "arm64"},
+  "build_configuration": "Release",
+  "schemes": ["VoxFlowStore"],
+  "flags": ["APP_STORE"],
+  "effective_permissions": {"sandbox": true, "microphone": true, "contacts": true, "accessibility": false, "user_selected_files": "read-write", "app_scoped_bookmarks": true},
+  "pull_requests": [9001],
+  "direct_commits": [],
+  "changes": [
+    {"id": "STORE-FILE-ACCESS", "feature_id": "PERM-01",
+     "kind": "changed", "issue": 282,
+     "pull_requests": [9001], "commits": ["2222222222222222222222222222222222222222"],
+     "identity_verified": true, "affected_editions": ["store", "desktop"]}
+  ],
+  "dependencies": [
+    {"name": "whisper.cpp", "revision": "example-revision",
+     "integration": "linked"}
+  ],
+  "models": [
+    {"id": "example-small", "revision": "example-revision",
+     "delivery": "download"}
+  ],
+  "artifact": {"name": "Example-VoxFlow-Store-900.pkg", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "channel": "mac-app-store", "evidence": "https://example.invalid/synthetic/artifact"},
+  "dsyms": [
+    {"component": "VoxFlow", "architecture": "arm64",
+     "uuid": "11111111-2222-4333-8444-555555555555"}
+  ],
+  "app_store_connect_build_id": "example-asc-900",
+  "review": {"status": "pending", "owner": null, "reference": null, "artifact_sha256": null}
+}
