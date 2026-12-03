@@ -40,6 +40,17 @@ body:
         - Repo-wide
     validations:
       required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Store
+        - Desktop
+        - Both
+        - Shared tooling or documentation
+    validations:
+      required: true
   - type: textarea
     id: motivation
     attributes:
@@ -51,14 +62,14 @@ body:
     id: scope
     attributes:
       label: Scope
-      description: What is in and out of scope for this task.
+      description: List allowed files or directories, the deliverable and any stop conditions.
     validations:
       required: true
   - type: textarea
     id: done
     attributes:
       label: Definition of done
-      description: A short checklist that tells the reviewer this task is finished.
+      description: List measurable acceptance criteria, with feature and scenario IDs when applicable.
       placeholder: |
         - [ ] ...
         - [ ] ...
