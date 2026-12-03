@@ -3,6 +3,7 @@
 Use the [edition matrix](catalog.md) to browse feature IDs and compare Store with Desktop.
 Use [catalog.json](catalog.json) for the source revision, grants, dependencies, references and open questions.
 The matrix is generated from the JSON.
+The [permission contract](permission-contract.md) specifies expected behavior for onboarding and grants.
 
 ## Evidence
 
