@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "release-scope",
+  "synthetic": false,
+  "scope_id": null,
+  "edition": null,
+  "target_version": null,
+  "catalog_revision": null,
+  "previous_published": {
+    "version": null,
+    "build": null,
+    "bundle_id": null,
+    "channel": null,
+    "source_sha": null,
+    "evidence": null
+  },
+  "inventory_policy": "inherit-active-edition-inventory",
+  "approval": {"status": "proposed", "owner": null, "reference": null},
+  "changes": []
+}
