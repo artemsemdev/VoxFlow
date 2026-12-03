@@ -1,17 +1,19 @@
 # Store first-launch incident evidence
 
 This is the investigation record for [#279 (VF-02)](https://github.com/artemsemdev/VoxFlow/issues/279).
-Public-build reproduction is **blocked** pending a clean standard macOS account with access to
-the Mac App Store build. The reported prompt, last usable user action and affected build remain unknown.
+Public-build reproduction is **blocked** pending a graphical login to the prepared standard macOS
+test account. The Store build is installed and identified. The original reporter's prompt, last usable action
+and affected build remain unknown.
 
 ## Artifact and environment
 
 | Item | Observed on 2026-12-03 |
 | --- | --- |
 | Public Store metadata | Germany storefront, version 2.1.1, bundle ID `dev.artemsem.voxflow.store`, macOS 15.0 minimum. [Listing](https://apps.apple.com/de/app/voxflow-offline-transcription/id6829487308?mt=12) · [Apple lookup](https://itunes.apple.com/lookup?id=6829487308&country=de&entity=macSoftware) |
-| Public Store binary | Build number, shipping source revision and archive match are unknown. The repository records a candidate with build 5. [Store candidate record](../app-store/README.md) · [Provenance investigation #278 (VF-01)](https://github.com/artemsemdev/VoxFlow/issues/278) |
-| Local host and installed artifact | macOS 27.0.1 (26A434), arm64. The installed app examined is Desktop 2.1.2 build 7, bundle ID `dev.artemsem.voxflow`, with local signing and no Store receipt. |
-| Source verification | `develop` at [`67aed3a4c418`](https://github.com/artemsemdev/VoxFlow/commit/67aed3a4c4180b59ab5bc948663aa9298e6578ce). Codex reproduced the feature gate in a standalone source probe. Public app run, test device and reviewer are pending. |
+| Public Store binary | Installed from the Mac App Store and verified locally as 2.1.1 build 5, bundle ID `dev.artemsem.voxflow.store`. The Store receipt is present and strict code signature verification passed with Apple Mac OS Application Signing. The arm64 executable UUID is `6707C26E-2B37-3B47-B7A9-70D0B3F21152`. |
+| Store provenance | The candidate record also says 2.1.1 build 5. Two available local Store dSYMs have different UUIDs from the installed executable. The shipping source revision, matching archive and matching dSYM are still unknown. [Store candidate record](../app-store/README.md) · [Provenance investigation #278 (VF-01)](https://github.com/artemsemdev/VoxFlow/issues/278) |
+| Local host and separate Desktop app | MacBook Pro (MacBookPro18,2, Apple M1 Max), macOS 27.0.1 (26A434). Desktop 2.1.2 build 7 (`dev.artemsem.voxflow`) remains installed separately and signed locally. Its executable hash matched its pre-install copy. |
+| Source verification | `develop` at [`67aed3a4c418`](https://github.com/artemsemdev/VoxFlow/commit/67aed3a4c4180b59ab5bc948663aa9298e6578ce). Codex reproduced the feature gate in a standalone source probe. Public app run and reviewer are pending. |
 
 ## Source timeline
 
@@ -54,7 +56,7 @@ shown, last usable action, time and result. Keep any raw logs and account detail
 | Decline notifications if offered | Complete a background download or file job and check whether it still finishes and exports. | Blocked, 0 public runs |
 | Cancel file picker before selecting an input | Check that Files remains usable, the queue is unchanged and retry with a selected file can export. | Blocked, 0 public runs |
 
-To resume, make the published Store app available in a clean standard macOS account. Capture
-its version and build before opening it. Then record the control and each observed denial above.
+To resume, log in to the prepared standard test account, launch the verified Store application
+there and record the control and each observed denial above.
 The current evidence can guide [#280](https://github.com/artemsemdev/VoxFlow/issues/280) after the
 dependency is resolved.
