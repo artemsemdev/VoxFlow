@@ -1,9 +1,10 @@
 # Store first-launch incident evidence
 
 This is the investigation record for [#279 (VF-02)](https://github.com/artemsemdev/VoxFlow/issues/279).
-Public-build reproduction is **blocked** pending a graphical login to the prepared standard macOS
-test account. The Store build is installed and identified. The original reporter's prompt, last usable action
-and affected build remain unknown.
+Public-build reproduction is **blocked**. The signed Store installation and its source
+checkpoint are identified. The original reporter's prompt, last usable action and affected
+build remain unknown. The source probe reproduces a disabled Continue action at Permissions
+when Microphone is denied.
 
 ## Artifact and environment
 
@@ -11,9 +12,9 @@ and affected build remain unknown.
 | --- | --- |
 | Public Store metadata | Germany storefront, version 2.1.1, bundle ID `dev.artemsem.voxflow.store`, macOS 15.0 minimum. [Listing](https://apps.apple.com/de/app/voxflow-offline-transcription/id6829487308?mt=12) · [Apple lookup](https://itunes.apple.com/lookup?id=6829487308&country=de&entity=macSoftware) |
 | Public Store binary | Installed from the Mac App Store and verified locally as 2.1.1 build 5, bundle ID `dev.artemsem.voxflow.store`. The Store receipt is present and strict code signature verification passed with Apple Mac OS Application Signing. The arm64 executable UUID is `6707C26E-2B37-3B47-B7A9-70D0B3F21152`. |
-| Store provenance | The candidate record also says 2.1.1 build 5. Two available local Store dSYMs have different UUIDs from the installed executable. The shipping source revision, matching archive and matching dSYM are still unknown. [Store candidate record](../app-store/README.md) · [Provenance investigation #278 (VF-01)](https://github.com/artemsemdev/VoxFlow/issues/278) |
+| Store provenance | Rechecked on 2026-12-04. App Store Connect ties the live version to build 5. Its installed executable matches the archive-intermediate dSYM. The upload record reconstructs source checkpoint `a205067dc2d6e55e87c91341ac62ca0b206304fe`. The complete original archive is unavailable. [Provenance baseline](../delivery/store-release-provenance.md) |
 | Local host and separate Desktop app | MacBook Pro (MacBookPro18,2, Apple M1 Max), macOS 27.0.1 (26A434). Desktop 2.1.2 build 7 (`dev.artemsem.voxflow`) remains installed separately and signed locally. Its executable hash matched its pre-install copy. |
-| Source verification | `develop` at [`67aed3a4c418`](https://github.com/artemsemdev/VoxFlow/commit/67aed3a4c4180b59ab5bc948663aa9298e6578ce). Codex reproduced the feature gate in a standalone source probe. Public app run and reviewer are pending. |
+| Source verification | Codex repeated the standalone probe with `APP_STORE` using [the reconstructed upload checkpoint](https://github.com/artemsemdev/VoxFlow/commit/a205067dc2d6e55e87c91341ac62ca0b206304fe). The relevant onboarding and launch files were also compared to `develop` at `e5ef72340c0f2c9b1ea7f13b878c2759c7b4af29`. |
 
 ## Source timeline
 
@@ -29,16 +30,22 @@ and affected build remain unknown.
    on an eligible background model or file completion. These are separate triggers to check
    if they are offered on the public build. [Contacts import](../../VoxFlow/Content/Dictionary/ContactsImport.swift) · [Notifications](../../VoxFlow/Notifications/NotificationCoordinator.swift)
 
-The source probe compiled `AppCapabilities.swift` with `-D APP_STORE` and evaluated the
-unchanged `canContinue` getter from `OnboardingViewModel.swift` with a fake permission state
-at the Permissions step. The expected and observed control was **enabled** with Microphone
-granted and Accessibility false. The expected and observed denial was **disabled** with
-Microphone denied and Accessibility false. An undetermined microphone also left it disabled.
-Each source probe case ran once.
+The probe compiles the recorded checkpoint's `AppCapabilities.swift` with
+`-D APP_STORE` and uses the unchanged `canContinue` getter with simulated
+permission state at the Permissions step.
 
-This isolates one mechanism for a disabled Continue button in the reviewed source. The original user
-report could describe a different prompt or stage, and the shipping binary is still unmapped.
-See [VF-01](https://github.com/artemsemdev/VoxFlow/issues/278) before assigning a root cause.
+| Source configuration | Expected Continue | Observed Continue | Reproductions |
+| --- | --- | --- | ---: |
+| Microphone granted, Accessibility omitted | Enabled | Enabled | 1 of 1 |
+| Microphone denied, Accessibility omitted | Disabled | Disabled | 1 of 1 |
+| Microphone undetermined, Accessibility omitted | Disabled | Disabled | 1 of 1 |
+
+The installed bundle's microphone usage description refers to listening only
+when dictation starts and local audio processing. No native dialog appeared
+during the source probe, so its on-screen text and issuing process remain
+unobserved. The probe isolates a mechanism that can stall onboarding. There
+is no evidence tying the original user's report to that mechanism or establishing
+a crash, a failed installation or an unusable Files path.
 
 ## Automated validation in Xcode
 
@@ -63,9 +70,17 @@ to temporary TXT, SRT, VTT, JSON and Markdown files. The three failures reproduc
 strict phrase mismatches in the additional long Russian `incident`, `explanation` and `proposal`
 cases. [Baseline test setup](../testing/transcription-e2e.md) · [Known Small failures](../testing/russian-longform-e2e.md)
 
+On 2026-12-04 the standalone AppKit fixture ran under XCUITest. Earlier
+Xcode attempts had timed out during automation-mode startup or failed to
+resolve AppKit controls by their labels. A retry in the graphical session
+with explicit fixture accessibility identifiers passed both simulated cases.
+The allowed path enabled Continue and reached the next step. The denial
+path kept Continue disabled and remained at Permissions. No native
+authorization was requested by the fixture.
+
 The host run uses simulated grants and disposable data. The recognition run uses synthetic files
-and the real speech engine. The signed Store application's launch, system prompt, Finder Open With
-and recovery on the prepared account remain the public build checks below.
+and the real speech engine. The full Desktop baseline and its separate Store gaps are in the
+[coverage report](../testing/coverage/README.md).
 
 ## Public build scenarios
 
@@ -82,7 +97,19 @@ shown, last usable action, time and result. Keep any raw logs and account detail
 | Decline notifications if offered | Complete a background download or file job and check whether it still finishes and exports. | Blocked, 0 public runs |
 | Cancel file picker before selecting an input | Check that Files remains usable, the queue is unchanged and retry with a selected file can export. | Blocked, 0 public runs |
 
-To resume, log in to the prepared standard test account, launch the verified Store application
-there and record the control and each observed denial above.
-The current evidence can guide [#280](https://github.com/artemsemdev/VoxFlow/issues/280) after the
-dependency is resolved.
+## Disposition and follow-up
+
+The XCUITest public-build entry point rejects the active administrator session
+before launching VoxFlow or changing its authorization. A session check on
+2026-12-04 found no accessible logged-in standard graphical account. The
+public signed build remains unexecuted in a clean session.
+
+The incident remains open for its public-build control and denial runs. On a
+dedicated macOS test session, reproduce the matrix on Store 2.1.1 (5), recording
+navigation, relaunch, Settings recovery and export even when a prompt is absent.
+[#286](https://github.com/artemsemdev/VoxFlow/issues/286) covers the deterministic
+successor-candidate journeys. [#296](https://github.com/artemsemdev/VoxFlow/issues/296)
+owns signed-device permission evidence, including the before-fix comparison
+where possible. [#280](https://github.com/artemsemdev/VoxFlow/issues/280) records
+the already agreed permission contract. These follow-ups retain the live
+acceptance checks and their evidence requirements.
