@@ -9,9 +9,9 @@ A scope records what the product owner intends to ship for one edition and versi
 
 Record the edition, proposed marketing version, scope ID, immutable catalog revision and
 previous published build. Identify a previous Store build from Store evidence. The installed
-Store 2.1.1 build 5 is confirmed. Its source SHA and matching archive remain unknown under
-[#278](https://github.com/artemsemdev/VoxFlow/issues/278). Record the approval owner and reference
-when the scope is approved.
+Store 2.1.1 build 5 is confirmed. See the [release baseline](store-release-provenance.md) for
+its reconstructed source, matched symbol UUID and remaining archive gap. Record the approval
+owner and reference when the scope is approved.
 
 The inventory policy inherits the active, applicable feature IDs in the pinned catalog.
 The change list is the delta against that inventory, with an independent change ID and a
