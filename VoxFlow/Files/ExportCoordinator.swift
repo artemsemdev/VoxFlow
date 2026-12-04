@@ -61,10 +61,17 @@ final class ExportCoordinator {
     func url(for id: UUID) -> URL? { exportedURLs[id] }
     func error(for id: UUID) -> String? { exportErrors[id] }
 
+    func recordManualExport(_ url: URL, for id: UUID) {
+        guard !removedIDs.contains(id) else { return }
+        exportedURLs[id] = url
+        exportErrors[id] = nil
+        resumeExportWaiters()
+    }
+
     private func apply(_ event: FileQueueEvent, settings: FilesSettings, exporter: () -> TranscriptExporter) {
         switch event {
         case .finished(let item):
-            guard case .done(let document) = item.status else { return }
+            guard case .done(let document) = item.status, exportedURLs[item.id] == nil else { return }
             defer { resumeExportWaiters() }
             do {
                 let format = settings.outputFormat

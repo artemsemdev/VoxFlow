@@ -161,6 +161,7 @@ struct ResultViewModelTests {
         #expect(url.deletingLastPathComponent().standardizedFileURL == dir.url.standardizedFileURL)
         #expect(FileManager.default.fileExists(atPath: url.path))
         #expect(vm.exportMessage?.hasPrefix("Saved to") == true)
+        #expect(vm.savedURL == url)
     }
 
     @Test("a failing export's error is not swallowed: report(error:) surfaces it as \"Couldn't save: …\"")
