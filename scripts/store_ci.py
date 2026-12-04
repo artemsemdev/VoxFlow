@@ -7,6 +7,8 @@ from pathlib import Path
 import plistlib
 import subprocess
 
+from check_build_logs import xcresult_warnings
+
 
 STORE_BUNDLE_ID = "dev.artemsem.voxflow.store.ci"
 
@@ -40,7 +42,7 @@ def check_app(settings_path, app):
     validate_configuration(settings, info["CFBundleIdentifier"], expected, signed)
 
 
-def summarize_tests(bundle):
+def summarize_tests(bundle, legacy_result):
     print("\n### Store · arm64\n")
     for label, variable in (("Build and warning scan", "STORE_BUILD"),
                             ("Edition and signed entitlements", "STORE_CONFIGURATION"),
@@ -55,14 +57,15 @@ def summarize_tests(bundle):
         report[key] for key in ("passedTests", "failedTests", "skippedTests", "expectedFailures")
     )
     print(f"- UI tests: {passed} passed, {failed} failed, {skipped} skipped, {expected_failures} expected failures")
-    print(f"- Structured runtime warnings: {len(report['runtimeWarnings'])}")
+    warnings = xcresult_warnings(json.loads(legacy_result.read_bytes()))
+    print(f"- Structured warnings: {len(warnings)}")
     coverage = json.loads(command("xcrun", "xccov", "view", "--report", "--only-targets", "--json", bundle))
     app_target = next((target for target in coverage if target["name"] == "VoxFlow.app"), None)
     if not app_target or not app_target["coveredLines"]:
         print("- Store app line coverage: unavailable")
         return False
     print(f"- Store app line coverage: {app_target['coveredLines']}/{app_target['executableLines']}")
-    return passed > 0 and not (failed or skipped or expected_failures or report["runtimeWarnings"])
+    return passed > 0 and not (failed or skipped or expected_failures or warnings)
 
 
 def main():
@@ -73,11 +76,12 @@ def main():
     app.add_argument("app", type=Path)
     summary = subcommands.add_parser("summary")
     summary.add_argument("bundle", type=Path)
+    summary.add_argument("legacy_result", type=Path)
     args = parser.parse_args()
     try:
         if args.action == "app":
             check_app(args.settings, args.app)
-        elif not summarize_tests(args.bundle):
+        elif not summarize_tests(args.bundle, args.legacy_result):
             parser.exit(1, "Store validation requires a passing, unskipped UI test with app coverage.\n")
     except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Unable to validate Store results ({error}).\n")

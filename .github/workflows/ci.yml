@@ -350,7 +350,7 @@ jobs:
           STORE_BUILD: ${{ steps.store_build.outcome }}
           STORE_CONFIGURATION: ${{ steps.store_configuration.outcome }}
           STORE_TEST: ${{ steps.store_test.outcome }}
-        run: python3 scripts/store_ci.py summary StoreResults.xcresult >> "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/store_ci.py summary StoreResults.xcresult store-result.json >> "$GITHUB_STEP_SUMMARY"
 
   # The single status check for branch protection: red if any job that ran failed or was
   # cancelled, green when jobs were skipped by the ladder. `!cancelled()` (not `always()`)
