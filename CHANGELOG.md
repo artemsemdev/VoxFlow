@@ -5,14 +5,23 @@ versioning.
 
 ## Unreleased
 
+- Resume an interrupted model install offline when the full download is already on disk.
+
+### Permissions
+
+- Explain microphone restrictions, offer recovery after denial, and stop affected capture when access is revoked.
+
 ## Unreleased — Mac App Store edition
 
 - Offer **Use Files** before granting microphone access. Open Settings to set up dictation later.
+- Cancel a pending in-app dictation start when you switch apps while the speech model is being checked.
 - Prepare a sandboxed build of the original desktop interface with separate local data and Keychain namespaces.
 - Keep the existing desktop app and its data separate; document store privacy and release checks.
 - Scope store dictation, shortcuts and typed snippets to VoxFlow without Accessibility permission.
 - Retain selected input-file access through queued transcription and retries; offer only supported local rule targets.
+- Recognize a transcript saved manually after an automatic export fails so it can be revealed and VoxFlow can finish quitting.
 - Validate a signed store candidate with synthetic file transcription, export and in-app snippet expansion.
+- Release selected input scopes when a file completes or is removed from the queue.
 - App Store release remains pending owner approval and Apple review.
 
 ## 2.1.2 — 2026-11-11

@@ -38,10 +38,10 @@ struct PreflightBuilder: Sendable {
         if frontmost.secureInputEnabled() {
             return Preflight(excludedApp: nil, secureInput: true, microphone: .granted, model: .loaded)
         }
-        var mic = permissions.microphone()
-        if mic == .notDetermined { mic = await permissions.requestMicrophone() }
+        // A fresh user action owns any dialog. Preflight also runs for deferred retries.
+        let mic = permissions.microphone()
         guard mic == .granted else {
-            return Preflight(excludedApp: nil, secureInput: false, microphone: .denied, model: .loaded)
+            return Preflight(excludedApp: nil, secureInput: false, microphone: access(for: mic), model: .loaded)
         }
         if case .inUse(let app) = microphoneUse.freshState() {
             return Preflight(excludedApp: nil, secureInput: false, microphone: .inUse(by: app), model: .loaded)
@@ -50,7 +50,7 @@ struct PreflightBuilder: Sendable {
         if case .notInstalled = model {
             return Preflight(excludedApp: nil, secureInput: false, microphone: .granted, model: model)
         }
-        // Permissions/readiness may suspend while focus or secure input changes. Recheck privacy,
+        // Readiness may suspend while focus or secure input changes. Recheck privacy,
         // but keep the original fn-down identity: the inserter refuses a different process's field.
         let current = frontmost.frontmostApp()
         if let allowedProcessID, current.processID != allowedProcessID {
@@ -63,7 +63,15 @@ struct PreflightBuilder: Sendable {
             return Preflight(excludedApp: nil, secureInput: true, microphone: .granted, model: model)
         }
         await captureFocus(app)
+        let currentPermission = permissions.microphone()
+        guard currentPermission == .granted else {
+            return Preflight(excludedApp: nil, secureInput: false, microphone: access(for: currentPermission), model: model)
+        }
         onFrontmostCaptured(app)
         return Preflight(excludedApp: nil, secureInput: false, microphone: .granted, model: model)
+    }
+
+    private func access(for permission: PermissionState) -> MicrophoneAccess {
+        permission == .restricted ? .restricted : .denied
     }
 }

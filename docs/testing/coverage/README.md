@@ -84,6 +84,7 @@ registers only from observed outcomes. Keep raw Xcode output private.
 Add `--enforce-test-policy desktop` to `derive.py` to reject empty, failed, skipped
 or inconsistent results. Only Desktop skips in the baseline register are allowed.
 Use `--enforce-test-policy store` for the Store result, which has no registered
-skips. Both choices reject failed or duplicate parameterized invocations before
-writing coverage reports. Run `check_build_logs.py` as shown above to verify build
-and test logs and structured warnings across Xcode versions.
+skips. Both choices reject failed or duplicate repetitions and parameterized
+invocations before writing coverage reports. The first failing invocation's ID
+identifies the recorded attempt. Run `check_build_logs.py` as shown above to
+verify build and test logs and structured warnings across Xcode versions.

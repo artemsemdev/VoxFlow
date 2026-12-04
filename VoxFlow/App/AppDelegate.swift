@@ -155,7 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         guard !LaunchEnvironment.isRunningTests() else { return }
-        AppServices.shared.fnMonitor.refreshEventSource()
+        let services = AppServices.shared
+        services.onboardingViewModel.refreshPermissions()
+        services.audioViewModel.microphoneTest?.refreshMicrophonePermission()
+        Task { await services.dictationController.refreshMicrophonePermission() }
+        services.fnMonitor.refreshEventSource()
         // Reinstall the snippet monitor after returning from Accessibility permission settings.
         typedSnippets?.stop()
         typedSnippets?.start()
@@ -175,9 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !mainWindowVisible {
                 AppServices.shared.navigation.requestMainWindow = true
             }
-            AppServices.shared.filesViewModel.inputAccess.retain(urls)
-            await AppServices.shared.queue.add(urls)
-            await AppServices.shared.queue.start()
+            await AppServices.shared.filesViewModel.openFilesFromFinder(urls)
         }
     }
 

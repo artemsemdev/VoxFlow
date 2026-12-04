@@ -108,6 +108,7 @@ final class FnKeyMonitor {
     private let onEscape: () -> Void
     private let onReinsert: (() -> Void)?
     private let onAnyKey: () -> Void
+    private let onSourceLoss: () -> Void
 
     init(
         onFn: @escaping (FnTransition) -> Void,
@@ -120,7 +121,8 @@ final class FnKeyMonitor {
         suspended: @escaping () -> Bool = { false },
         onPush: @escaping (FnTransition) -> Void = { _ in },
         onHandsFree: @escaping () -> Void = {},
-        onReinsert: (() -> Void)? = nil
+        onReinsert: (() -> Void)? = nil,
+        onSourceLoss: @escaping () -> Void = {}
     ) {
         let initial = shortcuts()
         #if APP_STORE
@@ -139,6 +141,7 @@ final class FnKeyMonitor {
         self.onEscape = onEscape
         self.onReinsert = onReinsert
         self.onAnyKey = onAnyKey
+        self.onSourceLoss = onSourceLoss
     }
 
     func start() {
@@ -163,7 +166,10 @@ final class FnKeyMonitor {
         source.stop()
         ownedKeyCodes.removeAll()
     }
-    func eventSourceLost() { reset() }
+    func eventSourceLost() {
+        reset()
+        onSourceLoss()
+    }
     func configurationDidChange() { synchronizeBindings() }
     func suspensionDidChange() { if suspended() { reset() } }
 

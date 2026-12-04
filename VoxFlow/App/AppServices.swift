@@ -350,7 +350,8 @@ final class AppServices {
             onSave: { result, appName in await historyWriter.save(result, appName: appName) },
             copyToClipboard: { SystemPasteboard().setString($0) },
             ephemeral: { ephemeralScope.isActive },
-            microphoneUse: microphoneUse
+            microphoneUse: microphoneUse,
+            microphonePermissionError: { permissions.microphone().captureError }
         )
         let dictation = DictationCoordinator(controller: dictationController, settings: dictationSettings,
                                              permissions: permissions, navigation: navigation, clock: clock)
@@ -399,7 +400,10 @@ final class AppServices {
                 else { dictation.pushToTalkReleased() }
             },
             onHandsFree: { dictation.shortcutDown(.handsFree) },
-            onReinsert: { dictation.reinsertLast(using: reinsertion) }
+            onReinsert: { dictation.reinsertLast(using: reinsertion) },
+            onSourceLoss: {
+                if AppCapabilities.inAppDictation { dictation.inAppFocusLost() }
+            }
         )
         dictationSettings.onShortcutsChange = { [weak fnMonitor] in fnMonitor?.configurationDidChange() }
         shortcutRecorder.onRecordingChange = { [weak fnMonitor] in fnMonitor?.suspensionDidChange() }
@@ -410,9 +414,10 @@ final class AppServices {
                                                        navigation: navigation, clock: SystemMonotonicClock())
 
         let microphoneTest = MicrophoneTestController(microphone: microphone, player: InMemoryAudioPlayer(), permissions: permissions) {
+            guard NSApp.isActive else { return false }
             switch dictation.state {
-            case .idle, .paused: true
-            default: dictation.state.isDismissable
+            case .idle, .paused: return true
+            default: return dictation.state.isDismissable
             }
         }
         let audioViewModel = AudioViewModel(devices: AVCaptureInputDeviceProvider(), settings: dictationSettings,

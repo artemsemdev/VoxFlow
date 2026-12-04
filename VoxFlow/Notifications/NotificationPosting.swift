@@ -32,8 +32,7 @@ struct AppNotification: Sendable, Equatable {
 /// needs to post (ruling 8) — never at launch, and never for a completion that never posts because
 /// the main window is frontmost.
 protocol NotificationPosting: Sendable {
-    /// Requests `.alert` + `.sound` authorization; the result is the caller's to cache (this
-    /// protocol makes no promise about repeat calls being cheap).
+    /// Reads the current system decision and requests access only before the user has decided.
     func authorize() async -> Bool
     /// Fire-and-forget: production posts to `UNUserNotificationCenter` and returns immediately: a
     /// click is delivered later, out of band, through however the poster was told to route it.

@@ -15,6 +15,7 @@ public actor DictationController {
 
     private var machine: FlowBarMachine
     private let microphone: any MicrophoneCapturing
+    private let microphonePermissionError: @Sendable () -> MicrophoneError?
     private let microphoneUse: any MicrophoneUseMonitoring
     private let transcriber: any DictationTranscribing
     private let inserter: any TextInserting
@@ -90,10 +91,12 @@ public actor DictationController {
                     @escaping @Sendable () async -> Void
                 ) -> Task<Void, Never> = { operation in
                     Task { await operation() }
-                }) {
+                },
+                microphonePermissionError: @escaping @Sendable () -> MicrophoneError? = { nil }) {
         machine = FlowBarMachine(config: config)
         retryIntent = MicrophoneRetryIntent(config: config)
         self.microphone = microphone
+        self.microphonePermissionError = microphonePermissionError
         self.microphoneUse = microphoneUse
         self.transcriber = transcriber
         self.inserter = inserter
@@ -294,6 +297,12 @@ public actor DictationController {
     public func escape() {
         if isReinserting || isPreparingCapture { captureID &+= 1 }
         if !updateWaitingInput(.cancel) { handle(.escape) }
+    }
+    /// Settings changes can arrive while a gesture is deferred or a microphone stream is open.
+    /// Processing has already released the input and can finish with the captured audio.
+    public func refreshMicrophonePermission() {
+        guard let error = microphonePermissionError() else { return }
+        if !updateWaitingInput(.cancel) { handle(.microphoneFailed(error)) }
     }
     public func anyKey() {
         if hasBlockedGesture || machine.state.isDismissable {
@@ -570,8 +579,10 @@ public actor DictationController {
         processingDeadline = deadline
         captureTask = Task {
             do {
+                if let error = self.microphonePermissionError() { throw error }
                 for try await event in self.microphone.start() {
                     guard !Task.isCancelled, self.captureID == id else { break }
+                    if let error = self.microphonePermissionError() { throw error }
                     switch event {
                     case .chunk(let chunk): self.receive(chunk, capture: id)
                     case .deviceChanged(let name): self.receiveDeviceChange(name, capture: id)

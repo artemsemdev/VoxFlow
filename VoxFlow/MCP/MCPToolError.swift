@@ -40,6 +40,7 @@ enum MCPToolError {
     private static func microphoneUnavailableReason(_ access: MicrophoneAccess) -> String {
         switch access {
         case .denied: return "Microphone access needed."
+        case .restricted: return PermissionState.restrictedMessage
         case .noDevice: return "No microphone."
         case .inUse(let app): return app.map { "Microphone in use by \($0)." } ?? "Microphone in use by another app."
         case .granted: return "Microphone unavailable."

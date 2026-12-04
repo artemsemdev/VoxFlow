@@ -27,7 +27,12 @@ final class FilesViewModel {
     static let uiRefreshInterval: TimeInterval = 1
 
     private(set) var items: [QueueItem] = []
-    var confirmation: Confirmation?
+    var confirmation: Confirmation? {
+        didSet {
+            if case .longAudio? = confirmation { return }
+            pendingInputAccess.removeAll()
+        }
+    }
     var selected: ExportedResult?
     private(set) var needsModel = false
     var isDragOver = false
@@ -36,7 +41,8 @@ final class FilesViewModel {
     var dragCount = 0
     private(set) var etaSeconds: [UUID: TimeInterval] = [:]
 
-    let inputAccess = FileInputAccess()
+    private let inputAccess: FileInputAccess
+    private var pendingInputAccess: [URL: FileInputLease] = [:]
     private let queue: FileQueue
     private let settings: FilesSettings
     private let modelStore: ModelStore
@@ -51,12 +57,13 @@ final class FilesViewModel {
     private nonisolated let eventTask = Mutex<Task<Void, Never>?>(nil)
 
     init(queue: FileQueue, settings: FilesSettings, modelStore: ModelStore, durations: any AudioDurationProviding,
-         exports: ExportCoordinator, now: @escaping () -> Date = { Date() }) {
+         exports: ExportCoordinator, inputAccess: FileInputAccess = FileInputAccess(), now: @escaping () -> Date = { Date() }) {
         self.queue = queue
         self.settings = settings
         self.modelStore = modelStore
         self.durations = durations
         self.exports = exports
+        self.inputAccess = inputAccess
         self.now = now
         // `[weak self]` only helps if nothing downstream re-establishes a *strong* reference across
         // a suspension point. `guard let self else { return }` at the top of an async closure does
@@ -127,23 +134,30 @@ final class FilesViewModel {
     }
 
     func addFiles(_ urls: [URL]) async {
-        inputAccess.retain(urls.filter(SupportedAudio.isSupported))
+        let leases = inputAccess.acquire(urls)
         var total: TimeInterval = 0
         for url in urls where SupportedAudio.isSupported(url) {
             total += (try? await durations.duration(of: url)) ?? 0
         }
         let hours = total / 3600
         if hours > Self.longAudioThresholdHours {
+            pendingInputAccess = leases
             confirmation = .longAudio(urls: urls, hours: hours)
             return
         }
-        await queue.add(urls)
+        await queue.add(urls, inputAccess: leases)
+    }
+
+    func openFilesFromFinder(_ urls: [URL]) async {
+        await queue.add(urls, inputAccess: inputAccess.acquire(urls))
+        await queue.start()
     }
 
     func confirmLongAudio() async {
         guard case .longAudio(let urls, _) = confirmation else { return }
+        let leases = pendingInputAccess
         confirmation = nil
-        await queue.add(urls)
+        await queue.add(urls, inputAccess: leases)
     }
 
     func cancelConfirmation() { confirmation = nil }
@@ -190,6 +204,7 @@ final class FilesViewModel {
     func closeResult() { selected = nil }
     func exported(for item: QueueItem) -> URL? { exports.url(for: item.id) }
     func exportError(for item: QueueItem) -> String? { exports.error(for: item.id) }
+    func recordManualExport(_ url: URL, for item: QueueItem) { exports.recordManualExport(url, for: item.id) }
 
     /// "about 3 min left" for a running row, throttled to one update per second (design 3d).
     func etaText(for item: QueueItem) -> String? {

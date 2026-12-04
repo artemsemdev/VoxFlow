@@ -42,8 +42,9 @@ struct OnboardingViewModelTests {
         let navigation = Navigation()
 
         init(microphone: PermissionState = .granted, accessibility: Bool = true,
-             requestResult: PermissionState = .granted) throws {
-            permissions = FakePermissions(microphone: microphone, requestResult: requestResult, accessibility: accessibility)
+             requestResult: PermissionState = .granted, beforeDecision: @escaping @Sendable () async -> Void = {}) throws {
+            permissions = FakePermissions(microphone: microphone, requestResult: requestResult,
+                                          accessibility: accessibility, beforeDecision: beforeDecision)
             historyStore = try DictationStore(inMemoryWith: nil)
             historyStoreBox = HistoryStoreBox(historyStore)
             dictationSettings = DictationSettings(store: store)
@@ -210,7 +211,7 @@ struct OnboardingViewModelTests {
 
     @Test("permissions: canContinue requires mic granted and (accessibility granted or skipped)")
     func permissionsCanContinue() async throws {
-        let h = try Harness(microphone: .denied, accessibility: false)
+        let h = try Harness(microphone: .notDetermined, accessibility: false)
         let (vm, state, _, _, _) = h.viewModel(step: .permissions)
         #expect(!vm.canContinue)
 
@@ -219,6 +220,57 @@ struct OnboardingViewModelTests {
         #expect(!vm.canContinue)   // accessibility still neither granted nor skipped
 
         state.accessibilitySkipped = true
+        #expect(vm.canContinue)
+    }
+
+    @Test("a denied microphone cannot request another system prompt")
+    func deniedDoesNotAskAgain() async throws {
+        let h = try Harness(microphone: .denied)
+        let vm = h.viewModel(step: .permissions).vm
+        await vm.requestMicrophone()
+        #expect(h.permissions.requests == 0)
+        #expect(vm.microphone == .denied && !vm.canContinue)
+    }
+
+    @Test("managed restrictions never prompt or open Settings, while a denial recovers on refresh")
+    func restrictionAndSettingsReturn() async throws {
+        let h = try Harness(microphone: .restricted, accessibility: false)
+        let vm = h.viewModel(step: .permissions, requiresAccessibility: false).vm
+        await vm.requestMicrophone()
+        vm.openMicrophoneSettings()
+        #expect(h.permissions.requests == 0 && h.permissions.openedMicrophoneSettings == 0)
+        #expect(vm.microphone == .restricted && vm.shouldFocusUseFiles)
+
+        h.permissions.setMicrophone(.denied)
+        vm.refreshPermissions()
+        vm.openMicrophoneSettings()
+        #expect(h.permissions.openedMicrophoneSettings == 1)
+
+        h.permissions.setMicrophone(.granted)
+        vm.refreshPermissions()
+        #expect(vm.canContinue && vm.step == .permissions)
+        #expect(!vm.offersMicrophoneSettings && h.permissions.requests == 0)
+    }
+
+    @Test("rapid clicks share one request and a late answer does not navigate")
+    func delayedDecision() async throws {
+        let entered = Gate(), release = Gate()
+        let h = try Harness(microphone: .notDetermined) {
+            await entered.open()
+            await release.wait()
+        }
+        let vm = h.viewModel(step: .permissions).vm
+        let permission = Task { await vm.requestMicrophone() }
+        await entered.wait()
+        #expect(vm.isRequestingMicrophone)
+        await vm.requestMicrophone()
+        vm.back()
+        await release.open()
+        await permission.value
+        #expect(h.permissions.requests == 1)
+        #expect(vm.step == .welcome && !vm.isRequestingMicrophone)
+
+        vm.next()
         #expect(vm.canContinue)
     }
 

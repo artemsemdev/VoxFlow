@@ -33,10 +33,8 @@ final class NotificationCoordinator {
     private let modelsViewModel: ModelsViewModel
     private let filesViewModel: FilesViewModel
 
-    /// `true` once `authorize()` has been requested — cached so a session that posts many
-    /// notifications only ever prompts (or re-reads the cached OS answer) once (ruling 8: "requested
-    /// … on the first completion").
-    private var didRequestAuthorization = false
+    /// Concurrent completions share the same pending authorization decision.
+    private var pendingAuthorization: Task<Bool, Never>?
     /// The state each model row held the last time `checkModelInstalls()` ran, keyed by model id —
     /// `nil` (no entry yet) means "never observed", which is what keeps a model that was *already*
     /// installed before this coordinator started from firing a spurious notification the first time
@@ -146,11 +144,16 @@ final class NotificationCoordinator {
 
     // MARK: Posting
 
-    private func postIfNeeded(_ notification: AppNotification) async {
-        if !didRequestAuthorization {
-            didRequestAuthorization = true
-            _ = await posting.authorize()
-        }
+    func postIfNeeded(_ notification: AppNotification) async {
+        guard await canPost() else { return }
         posting.post(notification)
+    }
+
+    private func canPost() async -> Bool {
+        if let pendingAuthorization { return await pendingAuthorization.value }
+        let decision = Task { [posting] in await posting.authorize() }
+        pendingAuthorization = decision
+        defer { pendingAuthorization = nil }
+        return await decision.value
     }
 }

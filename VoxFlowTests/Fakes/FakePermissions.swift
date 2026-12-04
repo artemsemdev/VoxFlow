@@ -15,9 +15,12 @@ final class FakePermissions: PermissionChecking, Sendable {
         var prompted = 0
     }
     private let state: Mutex<State>
+    private let beforeDecision: @Sendable () async -> Void
 
-    init(microphone: PermissionState, requestResult: PermissionState, accessibility: Bool) {
+    init(microphone: PermissionState, requestResult: PermissionState, accessibility: Bool,
+         beforeDecision: @escaping @Sendable () async -> Void = {}) {
         state = Mutex(State(microphone: microphone, requestResult: requestResult, accessibility: accessibility))
+        self.beforeDecision = beforeDecision
     }
 
     var requests: Int { state.withLock { $0.requests } }
@@ -34,12 +37,18 @@ final class FakePermissions: PermissionChecking, Sendable {
     }
 
     func microphone() -> PermissionState { state.withLock { $0.microphone } }
+    func setMicrophone(_ permission: PermissionState) { state.withLock { $0.microphone = permission } }
 
     /// Mirrors `SystemPermissions.requestMicrophone()`'s real-world effect: the OS grant/denial the
     /// user just made is reflected in the *next* `microphone()` read, not just in this call's return
     /// value — needed to express "notDetermined → granted, and a later `microphone()` reflects it".
     func requestMicrophone() async -> PermissionState {
-        state.withLock { $0.requests += 1; $0.microphone = $0.requestResult; return $0.requestResult }
+        state.withLock { $0.requests += 1 }
+        await beforeDecision()
+        return state.withLock {
+            $0.microphone = $0.requestResult
+            return $0.requestResult
+        }
     }
 
     func accessibilityTrusted(prompt: Bool) -> Bool {

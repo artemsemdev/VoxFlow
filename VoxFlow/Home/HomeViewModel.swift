@@ -218,10 +218,11 @@ final class HomeViewModel {
         } }
         let permissionsRow = SetupRow(
             id: "permissions", kind: permissionsGranted ? .ok : .attention,
-            label: permissionLabel,
-            valueText: permissionsGranted ? "Granted" : "Open Settings",
-            isLink: !permissionsGranted,
-            action: permissionsGranted ? .none : (micGranted ? .openAccessibilitySettings : .openMicrophoneSettings))
+            label: microphone == .restricted ? "Microphone restricted" : permissionLabel,
+            valueText: microphone == .restricted ? "Contact your administrator" : permissionsGranted ? "Granted" : "Open Settings",
+            isLink: !permissionsGranted && microphone != .restricted,
+            action: permissionsGranted || microphone == .restricted ? .none
+                : (micGranted ? .openAccessibilitySettings : .openMicrophoneSettings))
 
         let modelInstalled: Bool
         switch model.readiness {

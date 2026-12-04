@@ -225,6 +225,18 @@ struct FlowBarMachineTests {
         #expect(m.state == .micUnavailable(.granted))
     }
 
+    @Test("revocation during model loading cancels preparation and releases capture")
+    func microphoneRestrictionWhileLoading() {
+        let cold = Preflight(excludedApp: nil, secureInput: false, microphone: .granted, model: .installedNotLoaded)
+        var m = FlowBarMachine()
+        _ = m.handle(.fnDown(cold), now: 0)
+        #expect(m.handle(.microphoneFailed(.accessRestricted), now: 1) ==
+                [.cancelTimer(.hold), .cancelTimer(.doubleTap), .cancelTimer(.modelLoad),
+                 .abortCapture, .startTimer(.dismiss, seconds: 4)])
+        #expect(m.state == .micUnavailable(.restricted))
+        #expect(m.handle(.modelLoaded, now: 2).isEmpty)
+    }
+
     @Test("a named device switch keeps listening; losing the device aborts capture as no-device")
     func deviceChanged() {
         var m = FlowBarMachine.listening(.handsFree, at: 4)

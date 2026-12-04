@@ -86,6 +86,48 @@ struct DictationCoordinatorTests {
         #expect(!c.shortcutContext.hudActive)
     }
 
+    @Test("Store focus loss invalidates a hands-free shortcut waiting for model readiness")
+    func inAppFocusLossDuringReadiness() async throws {
+        let entered = Gate(), release = Gate(), cancelled = Mutex<[Bool]>([])
+        let (c, mic, _, _, _) = make(prepare: {
+            await entered.open()
+            await release.wait()
+            cancelled.withLock { $0.append(Task.isCancelled) }
+        })
+        let monitor = FnKeyMonitor(onFn: c.fn, onEscape: c.escape, onAnyKey: c.anyKey,
+                                   isHUDActive: { c.shortcutContext.hudActive }, onSourceLoss: c.inAppFocusLost)
+        defer { c.escape() }
+        c.shortcutDown(.handsFree)
+        await entered.wait()
+
+        // The local source loses scope when VoxFlow resigns activation. By the time the delayed
+        // readiness returns, VoxFlow can already be frontmost again.
+        monitor.eventSourceLost()
+        c.pause(for: 42)
+        await release.open()
+        await wait(c) {
+            switch $0 {
+            case .paused, .listening: true
+            default: false
+            }
+        }
+        if case .listening = c.state { await mic.waitUntilCapturing() }
+        #expect(cancelled.withLock { $0 } == [true])
+        try #require(mic.startCount == 0)
+
+        c.resume()
+        await wait(c) { $0 == .idle }
+        c.shortcutDown(.handsFree)
+        await mic.waitUntilCapturing()
+        #expect(mic.startCount == 1)
+        await wait(c) { if case .listening = $0 { true } else { false } }
+        c.shortcutDown(.handsFree)
+        monitor.eventSourceLost()
+        await wait(c) { $0.isDismissable }
+        await mic.waitUntilStopped()
+        #expect(c.state == .inserted(appName: "Mail", words: 2, limitReached: false))
+    }
+
     @Test("reinsertion uses the cancellable queue and exposes pending work to Escape", arguments: [false, true])
     func reinsertPreparation(cancel: Bool) async throws {
         let entered = Gate(), release = Gate(), cancelled = Mutex(false)

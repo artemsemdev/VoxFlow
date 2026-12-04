@@ -54,9 +54,9 @@ struct OnboardingContentView: View {
             footer
         }
         .frame(width: 700, height: 520)
-        .defaultFocus($useFilesFocused, viewModel.step == .welcome || viewModel.offersMicrophoneSettings)
-        .onChange(of: viewModel.offersMicrophoneSettings) { _, isDenied in
-            if isDenied { useFilesFocused = true }
+        .defaultFocus($useFilesFocused, viewModel.shouldFocusUseFiles)
+        .onChange(of: viewModel.shouldFocusUseFiles) { _, shouldFocus in
+            if shouldFocus { useFilesFocused = true }
         }
         // Keep the light canvas while pairing dark semantic text colors with a native dark surface.
         .background(colorScheme == .dark ? Color(nsColor: .windowBackgroundColor)
@@ -82,17 +82,17 @@ struct OnboardingContentView: View {
                     .buttonStyle(.bordered)
             }
             if viewModel.offersUseFiles {
-                if viewModel.step == .welcome || viewModel.offersMicrophoneSettings {
+                if viewModel.shouldFocusUseFiles {
                     useFilesButton
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 } else {
                     useFilesButton.buttonStyle(.bordered)
                 }
-                if viewModel.offersMicrophoneSettings {
-                    Button("Open Microphone Settings", action: viewModel.openMicrophoneSettings)
-                        .buttonStyle(.bordered)
-                }
+            }
+            if viewModel.offersMicrophoneSettings {
+                Button("Open Microphone Settings", action: viewModel.openMicrophoneSettings)
+                    .buttonStyle(.bordered)
             }
             Spacer()
             pageDots

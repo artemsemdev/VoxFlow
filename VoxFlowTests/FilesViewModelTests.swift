@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Synchronization
 import Testing
 import VoxFlowCore
@@ -69,7 +70,7 @@ struct FilesViewModelTests {
         /// and seed read — exist, so the row can only ever reach `items` via the initial seed.
         /// `exportDirectory` overrides the auto-export destination (default: a fresh subdirectory).
         init(durations: [URL: TimeInterval] = [a: 2892, b: 724], installedModel: Bool = true, clockStep: TimeInterval = 2,
-             preSeed: [URL] = [], exportDirectory: URL? = nil) async throws {
+             preSeed: [URL] = [], exportDirectory: URL? = nil, inputAccess: FileInputAccess = FileInputAccess()) async throws {
             self.durations = FakeAudioDuration(durations)
             let downloader = FakeModelDownloader()
             let payload = Data(repeating: 1, count: 100)
@@ -88,7 +89,7 @@ struct FilesViewModelTests {
             clock = TestClock(step: clockStep)
             exports = ExportCoordinator(queue: queue, settings: settings, exporter: { TranscriptExporter(directory: exportDir) })
             viewModel = FilesViewModel(queue: queue, settings: settings, modelStore: store, durations: self.durations,
-                                       exports: exports, now: clock.now)
+                                       exports: exports, inputAccess: inputAccess, now: clock.now)
             await viewModel.refreshModelState()
         }
 
@@ -96,6 +97,22 @@ struct FilesViewModelTests {
         func settle() async {
             await queue.waitUntilIdle()
             for _ in 0..<50 { await Task.yield() }
+        }
+
+        func waitForQueueSnapshot() async throws {
+            let snapshot = await queue.items
+            while viewModel.items != snapshot {
+                try Task.checkCancellation()
+                let (updates, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+                withObservationTracking {
+                    _ = viewModel.items
+                } onChange: {
+                    continuation.yield(())
+                    continuation.finish()
+                }
+                var iterator = updates.makeAsyncIterator()
+                _ = await iterator.next()
+            }
         }
 
         /// Same drain, for a job that is deliberately held/parked (so `waitUntilIdle` would never
@@ -136,7 +153,9 @@ struct FilesViewModelTests {
 
     @Test("a drop over 4 h asks first and adds nothing until confirmed")
     func longAudioPerDrop() async throws {
-        let h = try await Harness(durations: [Self.a: 5 * 3600.0])
+        let released = Mutex(0)
+        let inputAccess = FileInputAccess(start: { _ in true }, stop: { _ in released.withLock { $0 += 1 } })
+        let h = try await Harness(durations: [Self.a: 5 * 3600.0], inputAccess: inputAccess)
         await h.viewModel.addFiles([Self.a])
         #expect(h.viewModel.confirmation == .longAudio(urls: [Self.a], hours: 5))
         #expect(h.viewModel.items.isEmpty)
@@ -144,29 +163,38 @@ struct FilesViewModelTests {
         await h.settle()
         #expect(h.viewModel.confirmation == nil)
         #expect(h.viewModel.items.count == 1)
+        #expect(released.withLock { $0 } == 0)
+        await h.viewModel.remove(try #require(await h.queue.items.first))
+        #expect(released.withLock { $0 } == 1)
     }
 
-    @Test("cancelling the long-audio confirmation leaves the queue empty")
+    @Test("cancelling the long-audio confirmation leaves the queue empty and releases the file grant")
     func longAudioCancelled() async throws {
-        let h = try await Harness(durations: [Self.a: 5 * 3600.0])
+        let released = Mutex(0)
+        let inputAccess = FileInputAccess(start: { _ in true }, stop: { _ in released.withLock { $0 += 1 } })
+        let h = try await Harness(durations: [Self.a: 5 * 3600.0], inputAccess: inputAccess)
         await h.viewModel.addFiles([Self.a])
         #expect(h.viewModel.confirmation == .longAudio(urls: [Self.a], hours: 5))
+        #expect(released.withLock { $0 } == 0)
         h.viewModel.cancelConfirmation()
         #expect(h.viewModel.confirmation == nil)
+        #expect(released.withLock { $0 } == 1)
         await h.settle()
         #expect(h.viewModel.items.isEmpty)
     }
 
     // MARK: 2 — header title/subtitle (design 1c / MW-06x)
 
-    @Test("header title/subtitle for 1 done, 2 need attention")
+    @Test("header title/subtitle for 1 done, 2 need attention", .timeLimit(.minutes(1)))
     func headerTexts() async throws {
         let h = try await Harness()
         await h.transcriber.script(Self.a, .failure(.decodeFailed("corrupt")))
         await h.transcriber.script(Self.b, .document(Self.doc(Self.b)))
         await h.viewModel.addFiles([Self.a, Self.b, Self.bad])   // bad fails on add (unsupported)
+        try await h.waitForQueueSnapshot()
         await h.viewModel.transcribeAll()
-        await h.settle()
+        await h.queue.waitUntilIdle()
+        try await h.waitForQueueSnapshot()
         #expect(h.viewModel.headerTitle == "Queue · 3 files")
         // 2892 + 724 = 3616 s → hoursMinutes rounds to 60 min → "1 h" (not "1 h 0 min").
         #expect(FilesViewModel.hoursMinutes(3616) == "1 h")
@@ -291,6 +319,45 @@ struct FilesViewModelTests {
         guard case .done = item.status else { Issue.record("expected the job to be done"); return }
         #expect(h.viewModel.exported(for: item) == nil)
         #expect(h.viewModel.exportError(for: item) != nil)
+    }
+
+    @Test("saving a transcript elsewhere after auto-export fails clears the quit blocker")
+    func manualSaveResolvesExportError() async throws {
+        let destination = TemporaryDirectory()
+        let blockedPath = destination.file("not-a-folder")
+        try Data().write(to: blockedPath)
+        let h = try await Harness(exportDirectory: blockedPath)
+        await h.transcriber.script(Self.a, .document(Self.doc(Self.a)))
+        await h.queue.add([Self.a])
+        await h.queue.start()
+        await h.queue.waitUntilIdle()
+
+        let items = await h.queue.items
+        let item = try #require(items.first)
+        #expect(await h.exports.waitForExports(of: items) == false)
+        #expect(h.viewModel.exportError(for: item) != nil)
+        h.viewModel.open(item)
+        let selected = try #require(h.viewModel.selected)
+        let revealer = FakeRevealer()
+        let result = ResultViewModel(document: selected.document, format: .txt, timestamps: false,
+                                     autoDetectedLanguage: false, modelDisplayName: "m", savedURL: selected.url,
+                                     exporter: h.settings.makeExporter, cleanupStyle: .verbatim,
+                                     cleanupOptions: StylingOptions(style: .verbatim, removeFillers: false, autoPunctuate: false),
+                                     pasteboard: FakePasteboard(), revealer: revealer,
+                                     onManuallySaved: { h.viewModel.recordManualExport($0, for: item) })
+
+        let saved = destination.file("recovered.txt")
+        try Data(result.rendered.utf8).write(to: saved)
+        result.recordSaved(saved)
+
+        result.reveal()
+        #expect(revealer.revealed == [saved])
+        #expect(result.exportMessage == "Saved to \(ResultViewModel.abbreviate(saved))")
+        #expect(try String(contentsOf: saved, encoding: .utf8) == result.rendered)
+        #expect(h.viewModel.exported(for: item) == saved)
+        #expect(h.viewModel.exportError(for: item) == nil)
+        #expect(await h.exports.waitForExports(of: items))
+        #expect(await h.transcriber.calls == [Self.a])
     }
 
     @Test("retry refreshes model state first and won't start the queue when no model is installed")
