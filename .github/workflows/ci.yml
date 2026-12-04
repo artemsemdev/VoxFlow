@@ -8,6 +8,7 @@ name: CI
 #   VoxFlowKit only (modules the app does not link) → swift test for the changed modules and their dependents
 #   app, project.yml, this workflow, the package manifest, a module the app links,
 #   anything else in the repo, or PR label `ci:full`  → full VoxFlow scheme (build + all tests)
+# The full run also checks the sandboxed Store app in its own project and test configuration.
 # Pushes to develop/master and manual runs always run the full scheme.
 # Every PR gets a `result` check; branch protection requires only that job.
 on:
@@ -69,6 +70,12 @@ jobs:
             app:
               - 'VoxFlow/**'
               - 'VoxFlowTests/**'
+              - 'VoxFlowStoreUITests/**'
+              - 'app-store.yml'
+              - 'StoreDistribution/**'
+              - 'scripts/build_whisper_xcframework.sh'
+              - 'scripts/check_build_logs.py'
+              - 'scripts/store_ci.py'
               # This package fixture is also compiled by the hosted test target.
               - 'VoxFlowKit/Tests/VoxFlowDictationTests/FakeDictationTranscriber.swift'
               - 'project.yml'
@@ -93,7 +100,7 @@ jobs:
 
       # A package change that touches the manifest or a module the app links must also
       # build the app, so it escalates to the full run. Linked modules are read from
-      # project.yml (`product:` lines), not maintained by hand.
+      # both project specs (`product:` lines), not maintained by hand.
       - name: Check whether package changes reach the app
         id: linked
         if: github.event_name == 'pull_request' && steps.filter.outputs.package == 'true'
@@ -104,7 +111,9 @@ jobs:
           python3 - <<'PY'
           import json, os, re
           files = json.loads(os.environ["PACKAGE_FILES"])
-          linked = sorted(set(re.findall(r"^\s*product:\s*(\S+)\s*$", open("project.yml").read(), re.M)))
+          from pathlib import Path
+          specs = (Path(f).read_text() for f in ("project.yml", "app-store.yml"))
+          linked = sorted({m for spec in specs for m in re.findall(r"^\s*product:\s*(\S+)\s*$", spec, re.M)})
           prefixes = tuple(f"VoxFlowKit/Sources/{m}/" for m in linked)
           reaches_app = any(
               f.rsplit("/", 1)[-1] in ("Package.swift", "Package.resolved") or f.startswith(prefixes)
@@ -218,7 +227,7 @@ jobs:
           fi
 
   full:
-    name: Build & test (Swift)
+    name: Build & test (Desktop)
     needs: changes
     if: needs.changes.outputs.full == 'true'
     runs-on: macos-15
@@ -253,18 +262,18 @@ jobs:
             ${{ runner.os }}-spm-
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: xcodegen generate --spec project.yml
 
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -xcconfig Build.xcconfig -scheme VoxFlow -destination 'platform=macOS,arch=arm64' build 2>&1 | tee build.log
+          xcodebuild -project VoxFlow.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlow -destination 'platform=macOS,arch=arm64' build 2>&1 | tee build.log
           python3 scripts/check_build_logs.py build.log
 
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild -xcconfig Build.xcconfig -scheme VoxFlow -destination 'platform=macOS,arch=arm64' test -resultBundlePath TestResults.xcresult 2>&1 | tee test.log
+          xcodebuild -project VoxFlow.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlow -destination 'platform=macOS,arch=arm64' test -resultBundlePath TestResults.xcresult 2>&1 | tee test.log
           xcrun xcresulttool get object --legacy --path TestResults.xcresult --format json > test-results.json
           python3 scripts/check_build_logs.py test.log --xcresult-json test-results.json
 
@@ -288,12 +297,67 @@ jobs:
             test-results.json
           if-no-files-found: ignore
 
+  store:
+    name: Build & test (Store)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26 and generate Store project
+        run: |
+          set -euo pipefail
+          XCODE=$(find /Applications -maxdepth 1 -type d -name 'Xcode_26*.app' | sort -V | tail -1)
+          [ -n "$XCODE" ] || { echo "::error::No Xcode 26.x on this runner image"; exit 1; }
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate --spec app-store.yml
+
+      - name: Build the Store app and UI runner on arm64
+        id: store_build
+        run: |
+          set -euo pipefail
+          xcodebuild -project VoxFlowStore.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlowStore \
+            -configuration StoreTesting -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath DerivedData/store -parallel-testing-enabled NO build-for-testing > store-build.log 2>&1
+          python3 scripts/check_build_logs.py store-build.log
+
+      - name: Verify the Store compilation flag, bundle and signed entitlements
+        id: store_configuration
+        run: |
+          set -euo pipefail
+          xcodebuild -project VoxFlowStore.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlowStore \
+            -configuration StoreTesting -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath DerivedData/store -showBuildSettings -json > store-settings.json
+          python3 scripts/store_ci.py app store-settings.json DerivedData/store/Build/Products/StoreTesting/VoxFlow.app
+
+      - name: Launch Store app under XCUITest
+        id: store_test
+        run: |
+          set -euo pipefail
+          xcodebuild -project VoxFlowStore.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlowStore \
+            -configuration StoreTesting -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+            -derivedDataPath DerivedData/store -resultBundlePath StoreResults.xcresult test-without-building > store-test.log 2>&1
+          xcrun xcresulttool get object --legacy --path StoreResults.xcresult --format json > store-result.json
+          python3 scripts/check_build_logs.py store-test.log --xcresult-json store-result.json
+
+      - name: Publish Store results and enforce the smoke test
+        if: ${{ !cancelled() }}
+        env:
+          STORE_BUILD: ${{ steps.store_build.outcome }}
+          STORE_CONFIGURATION: ${{ steps.store_configuration.outcome }}
+          STORE_TEST: ${{ steps.store_test.outcome }}
+        run: python3 scripts/store_ci.py summary StoreResults.xcresult >> "$GITHUB_STEP_SUMMARY"
+
   # The single status check for branch protection: red if any job that ran failed or was
   # cancelled, green when jobs were skipped by the ladder. `!cancelled()` (not `always()`)
   # so a run superseded by a newer push posts no result at all instead of a stale red one.
   result:
     name: result
-    needs: [changes, script-tests, package-tests, full]
+    needs: [changes, script-tests, package-tests, full, store]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

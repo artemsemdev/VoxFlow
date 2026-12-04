@@ -41,6 +41,24 @@ then archive scheme `VoxFlowStore` in `VoxFlowStore.xcodeproj`. If both generate
 projects are present, always pass `-project` to xcodebuild. Signing uses the
 publisher's Apple team; never copy local certificates or credentials into Git.
 
+Run the shared app's Store UI smoke test in a graphical macOS session using the
+ad-hoc `StoreTesting` configuration. It uses the Store sandbox, but its own
+container and Keychain service. The test stops at the Permissions screen without
+requesting macOS authorization. Real system dialogs are a separate device check.
+
+```bash
+scratch=$(mktemp -d)
+xcodegen generate --spec app-store.yml
+xcodebuild -project VoxFlowStore.xcodeproj -xcconfig Build.xcconfig -scheme VoxFlowStore \
+  -configuration StoreTesting -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath "$scratch" -parallel-testing-enabled NO -resultBundlePath "$scratch/Store.xcresult" test \
+  > "$scratch/store-test.log" 2>&1
+xcrun xcresulttool get object --legacy --path "$scratch/Store.xcresult" --format json > "$scratch/result.json"
+python3 scripts/check_build_logs.py "$scratch/store-test.log" --xcresult-json "$scratch/result.json"
+python3 scripts/store_ci.py summary "$scratch/Store.xcresult"
+python3 scripts/store_ci.py summary "$scratch/Store.xcresult"
+```
+
 Before any upload, verify the archive's signature and entitlements. Inspect the actual
 `.app` contents: only application code, icons, privacy declarations, license notices
 and the bundled Silero voice-activity model belong there. No speech model downloads,
