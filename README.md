@@ -23,6 +23,8 @@ Choose **Set up dictation** in Settings when you want to enable recording.
 
 ## What works today (2.1.2)
 
+The next Store and desktop builds release a selected microphone promptly between recordings.
+
 - Microphone tap failures report a recording error; changed hardware formats are rejected before conversion.
 
 - History provides separate original/inserted copy actions with visible Copied confirmation.

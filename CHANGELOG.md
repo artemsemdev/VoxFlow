@@ -5,6 +5,8 @@ versioning.
 
 ## Unreleased
 
+- Release the selected microphone promptly between recordings so pending callbacks cannot block the next capture.
+
 ## Unreleased — Mac App Store edition
 
 - Offer **Use Files** before granting microphone access. Open Settings to set up dictation later.
