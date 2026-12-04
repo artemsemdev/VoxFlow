@@ -7,6 +7,7 @@ versioning.
 
 - Keep encrypted history unavailable until the original key can unlock it, including after relaunch.
 - Resume an interrupted model install offline when the full download is already on disk.
+- Release the selected microphone promptly between recordings so pending callbacks cannot block the next capture.
 
 ### Permissions
 
