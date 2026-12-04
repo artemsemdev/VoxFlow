@@ -14,17 +14,6 @@ private struct FakeMCPHistoryKeyProvider: HistoryKeyProviding {
     func historyKey() throws -> HistoryKey { HistoryKey(key: SymmetricKey(size: .bits256), isNewlyCreated: true) }
 }
 
-/// Holds a stable key until `rotate()` is called — lets a test insert a row under one key, rotate,
-/// then `reopen()` `HistoryService` under a different one: same trick `DictationStoreTests` uses to
-/// produce a genuinely unreadable row (the store itself stays `.ready`; only that one row decodes to
-/// nothing) without going through a whole-service failure like "key lost".
-private final class RotatingKeyProvider: HistoryKeyProviding, Sendable {
-    private let key: Mutex<SymmetricKey>
-    init() { key = Mutex(SymmetricKey(size: .bits256)) }
-    func historyKey() throws -> HistoryKey { HistoryKey(key: key.withLock { $0 }, isNewlyCreated: false) }
-    func rotate() { key.withLock { $0 = SymmetricKey(size: .bits256) } }
-}
-
 /// Records every `present(identity:tools:canPersist:)` call and answers a scripted decision —
 /// `MCPToolRunner`'s approval seam (`MCPApprovalPresenting`) is defined in `MCPToolRunner.swift`;
 /// Task 4 supplies the real SwiftUI panel, this is the test double. `gate`, when given, makes
@@ -563,22 +552,25 @@ struct MCPToolRunnerTests {
         #expect(hits.count == 100)
     }
 
-    @Test("search_history: an unreadable row (its encryption key no longer resolves) is skipped even though the store itself is ready")
+    @Test("search_history excludes earlier encrypted rows when encryption is now turned off")
     func searchHistorySkipsUnreadableRows() async throws {
         let dir = TemporaryDirectory()
         let dictationSettings = DictationSettings(store: InMemoryKeyValueStore())
         dictationSettings.retentionDays = 0
-        let keyProvider = RotatingKeyProvider()
-        let history = HistoryService(directory: dir, settings: dictationSettings, keyProvider: { keyProvider }, clock: FakeClock())
+        let history = HistoryService(directory: dir, settings: dictationSettings,
+                                     keyProvider: { FakeMCPHistoryKeyProvider() }, clock: FakeClock())
         await history.ready()
         let store = try #require(history.store)
         _ = try store.insert(DictationDraft(text: "secret note", rawText: "secret note", appName: nil, style: nil, language: "en",
                                             duration: 1, createdAt: Date(timeIntervalSince1970: 1)))
 
-        keyProvider.rotate()   // the row above was encrypted under the *old* key
+        dictationSettings.encryptHistory = false
         history.reopen()
         await history.ready()
-        #expect(history.status == .ready)   // the store itself opens fine; only that one row is unreadable
+        #expect(history.status == .ready)
+        let reopened = try #require(history.store)
+        _ = try reopened.insert(DictationDraft(text: "readable note", rawText: "readable note", appName: nil, style: nil,
+                                               language: "en", duration: 1, createdAt: Date(timeIntervalSince1970: 2)))
 
         let (coordinator, controller) = makeDictation(clock: FakeClock(), transcriber: FakeDictationTranscriber(result: .empty))
         let (runner, settings) = try makeRunner(coordinator: coordinator, controller: controller, historyService: history, clock: FakeClock())
@@ -589,7 +581,7 @@ struct MCPToolRunnerTests {
         #expect(status == 200)
         let json = try #require(text(from: response.result))
         let hits = try JSONDecoder().decode([DecodedHit].self, from: Data(json.utf8))
-        #expect(hits.isEmpty)   // the unreadable row never reaches an MCP client
+        #expect(hits.map(\.text) == ["readable note"])
     }
 
     // MARK: disabled tool re-check (test case 5)
