@@ -63,7 +63,8 @@ struct FilesPage: View {
             cleanupStyle: styling.defaultStyle,
             cleanupOptions: StylingOptions(style: styling.defaultStyle, removeFillers: styling.removeFillers, autoPunctuate: styling.autoPunctuate),
             pasteboard: SystemPasteboard(), revealer: FinderRevealer(),
-            cleanupStyler: LlamaStyler(backend: services.styleModelLoader, clock: cleanupClock), cleanupClock: cleanupClock)
+            cleanupStyler: LlamaStyler(backend: services.styleModelLoader, clock: cleanupClock), cleanupClock: cleanupClock,
+            onManuallySaved: { [model] url in model.recordManualExport(url, for: selected.item) })
     }
 
     private var queueBody: some View {

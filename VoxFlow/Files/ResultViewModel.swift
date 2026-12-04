@@ -36,6 +36,7 @@ final class ResultViewModel {
     private let cleanupOptions: StylingOptions
     private let pasteboard: any Pasteboard
     private let revealer: any FileRevealing
+    private let onManuallySaved: (URL) -> Void
     /// Backs `cleanedDocument`: filled on first use, not `lazy` — `@Observable` classes can't have
     /// a `lazy` stored property (the synthesized accessors need to mutate self from a non-mutating
     /// getter), so this is `@ObservationIgnored` and the caching happens by hand in the computed
@@ -46,7 +47,8 @@ final class ResultViewModel {
     init(document: TranscriptDocument, format: OutputFormat, timestamps: Bool, autoDetectedLanguage: Bool, modelDisplayName: String,
          savedURL: URL?, exporter: @escaping () -> TranscriptExporter, cleanupStyle: TextStyle, cleanupOptions: StylingOptions,
          pasteboard: any Pasteboard, revealer: any FileRevealing,
-         cleanupStyler: (any TextStyler)? = nil, cleanupClock: any MonotonicClock = SystemMonotonicClock()) {
+         cleanupStyler: (any TextStyler)? = nil, cleanupClock: any MonotonicClock = SystemMonotonicClock(),
+         onManuallySaved: @escaping (URL) -> Void = { _ in }) {
         self.document = document
         self.format = format
         self.timestamps = timestamps
@@ -60,6 +62,7 @@ final class ResultViewModel {
         self.cleanupClock = cleanupClock
         self.pasteboard = pasteboard
         self.revealer = revealer
+        self.onManuallySaved = onManuallySaved
         if let savedURL { exportMessage = "Saved to \(Self.abbreviate(savedURL))" }
         rerender()
     }
@@ -206,8 +209,14 @@ final class ResultViewModel {
     @discardableResult
     func exportAlso(_ other: OutputFormat) throws -> URL {
         let url = try makeExporter().export(activeDocument, format: other, timestamps: timestamps)
-        exportMessage = "Saved to \(Self.abbreviate(url))"
+        recordSaved(url)
         return url
+    }
+
+    func recordSaved(_ url: URL) {
+        savedURL = url
+        exportMessage = "Saved to \(Self.abbreviate(url))"
+        onManuallySaved(url)
     }
 
     /// Surfaces a failure from an action the view attempted (`exportAlso`'s throw, or a failed

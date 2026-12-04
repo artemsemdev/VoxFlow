@@ -134,14 +134,38 @@ public actor ModelStore {
             try? fileManager.removeItem(at: partial)
             alreadyHave = 0
         }
-        let required = model.sizeInBytes - alreadyHave + Self.reserveBytes
-        let available = try freeSpace.availableBytes(at: directory)
-        guard available >= required else {
-            throw ModelStoreError.insufficientDiskSpace(required: required, available: available)
+        defer { inProgress[id] = nil }
+
+        // A quit or disconnect after the last byte can leave a complete file awaiting
+        // verification. Its next byte is outside the range, and verification needs no download.
+        if alreadyHave == 0 || alreadyHave < model.sizeInBytes {
+            let required = model.sizeInBytes - alreadyHave + Self.reserveBytes
+            let available = try freeSpace.availableBytes(at: directory)
+            guard available >= required else {
+                throw ModelStoreError.insufficientDiskSpace(required: required, available: available)
+            }
+            inProgress[id] = .downloading(bytesWritten: alreadyHave, total: model.sizeInBytes)
+            try await download(model, to: partial, emit: emit)
         }
 
-        inProgress[id] = .downloading(bytesWritten: alreadyHave, total: model.sizeInBytes)
-        defer { inProgress[id] = nil }
+        try Task.checkCancellation()
+        inProgress[id] = .verifying
+        emit(.verifying)
+        let digest = try await Task.detached(priority: .utility) { try SHA256File.hexDigest(of: partial) }.value
+        try Task.checkCancellation()
+        guard digest == model.sha256.lowercased() else {
+            try? fileManager.removeItem(at: partial)
+            throw ModelStoreError.checksumMismatch
+        }
+        let destination = installedURL(model)
+        try? fileManager.removeItem(at: destination)
+        try fileManager.moveItem(at: partial, to: destination)
+        inProgress[id] = nil
+        emit(.installed)
+    }
+
+    private func download(_ model: ModelDescriptor, to partial: URL,
+                          emit: @Sendable @escaping (ModelState) -> Void) async throws {
         do {
             try await downloader.download(model.downloadURL, to: partial) { written, _ in
                 emit(.downloading(bytesWritten: written, total: model.sizeInBytes))
@@ -157,19 +181,6 @@ public actor ModelStore {
         } catch {
             throw ModelStoreError.downloadFailed(String(describing: error))
         }
-
-        inProgress[id] = .verifying
-        emit(.verifying)
-        let digest = try await Task.detached(priority: .utility) { try SHA256File.hexDigest(of: partial) }.value
-        guard digest == model.sha256.lowercased() else {
-            try? fileManager.removeItem(at: partial)
-            throw ModelStoreError.checksumMismatch
-        }
-        let destination = installedURL(model)
-        try? fileManager.removeItem(at: destination)
-        try fileManager.moveItem(at: partial, to: destination)
-        inProgress[id] = nil
-        emit(.installed)
     }
 
     // MARK: Remove

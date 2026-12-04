@@ -19,8 +19,12 @@ def walk(nodes):
         yield from walk(node.get("children", []))
 
 
+def test_cases(tree):
+    return [node for node in walk(tree["testNodes"]) if node["nodeType"] == "Test Case"]
+
+
 def test_counts(tree, summary):
-    cases = [node for node in walk(tree["testNodes"]) if node["nodeType"] == "Test Case"]
+    cases = test_cases(tree)
     identities = {node["nodeIdentifierURL"] for node in cases}
     if len(identities) != len(cases):
         raise ValueError("Duplicate case IDs. Derive the baseline from a single configuration.")
@@ -48,6 +52,38 @@ def test_counts(tree, summary):
         "parameterized_invocations_reported": arguments_count,
         "result_entries_including_arguments": dict(invocations),
     }
+
+
+def desktop_skips():
+    register = Path(__file__).with_name("skip-register.tsv")
+    with register.open(encoding="utf-8", newline="") as source:
+        return {row["test_id"] for row in csv.DictReader(source, delimiter="\t")
+                if row["desktop_baseline_build_6"] == "skipped"}
+
+
+def enforce_test_policy(tree, summary, allowed_skips):
+    totals = test_counts(tree, summary)
+    # Xcode 26 can omit this field. The warning gate also scans the legacy result export.
+    warnings = summary.get("runtimeWarnings", [])
+    if not isinstance(warnings, list):
+        raise ValueError("Invalid structured runtime warning list")
+    if warnings:
+        raise ValueError(f"{len(warnings)} structured runtime warning(s) in the Xcode result")
+
+    for case in test_cases(tree):
+        case_id = case["nodeIdentifierURL"].removeprefix("test://com.apple.xcode/")
+        result = case["result"]
+        if result != "Passed" and (result != "Skipped" or case_id not in allowed_skips):
+            raise ValueError(f"{result} case {case_id}")
+        arguments = [node for node in case.get("children", []) if node["nodeType"] == "Arguments"]
+        if len({node["nodeIdentifierURL"] for node in arguments}) != len(arguments):
+            raise ValueError(f"Duplicate invocation IDs for {case_id}")
+        for node in arguments:
+            if node["result"] != "Passed":
+                raise ValueError(f"{node['result']} invocation of {case_id}")
+    if totals["case_results"].get("Passed", 0) == 0:
+        raise ValueError("No passing test cases in the Xcode result")
+    return totals
 
 
 def inventory(revision):
@@ -105,12 +141,24 @@ def main():
     parser.add_argument("--source-root", type=PurePosixPath, required=True)
     for name in ("coverage", "tests", "summary", "lines-out", "totals-out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--enforce-test-policy", choices=("desktop", "store"),
+                        help="require passing Xcode tests and permit only the edition's registered skips")
     args = parser.parse_args()
+    try:
+        tests = read_json(args.tests)
+        summary = read_json(args.summary)
+        if args.enforce_test_policy:
+            allowed = desktop_skips() if args.enforce_test_policy == "desktop" else set()
+            totals = enforce_test_policy(tests, summary, allowed)
+        else:
+            totals = test_counts(tests, summary)
+        coverage = read_json(args.coverage)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        parser.error(str(error))
     paths = inventory(args.revision)
-    rows = list(coverage_rows(read_json(args.coverage), args.source_root, paths))
+    rows = list(coverage_rows(coverage, args.source_root, paths))
     if not any(row[2] == "reported" for row in rows):
         parser.error("No production coverage found for the recorded source root")
-    totals = test_counts(read_json(args.tests), read_json(args.summary))
     totals.update(source_revision=args.revision, modules=module_totals(rows))
     with args.lines_out.open("w", encoding="utf-8", newline="") as output:
         writer = csv.writer(output, delimiter="\t", lineterminator="\n")

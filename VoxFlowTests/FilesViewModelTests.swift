@@ -293,6 +293,45 @@ struct FilesViewModelTests {
         #expect(h.viewModel.exportError(for: item) != nil)
     }
 
+    @Test("saving a transcript elsewhere after auto-export fails clears the quit blocker")
+    func manualSaveResolvesExportError() async throws {
+        let destination = TemporaryDirectory()
+        let blockedPath = destination.file("not-a-folder")
+        try Data().write(to: blockedPath)
+        let h = try await Harness(exportDirectory: blockedPath)
+        await h.transcriber.script(Self.a, .document(Self.doc(Self.a)))
+        await h.queue.add([Self.a])
+        await h.queue.start()
+        await h.queue.waitUntilIdle()
+
+        let items = await h.queue.items
+        let item = try #require(items.first)
+        #expect(await h.exports.waitForExports(of: items) == false)
+        #expect(h.viewModel.exportError(for: item) != nil)
+        h.viewModel.open(item)
+        let selected = try #require(h.viewModel.selected)
+        let revealer = FakeRevealer()
+        let result = ResultViewModel(document: selected.document, format: .txt, timestamps: false,
+                                     autoDetectedLanguage: false, modelDisplayName: "m", savedURL: selected.url,
+                                     exporter: h.settings.makeExporter, cleanupStyle: .verbatim,
+                                     cleanupOptions: StylingOptions(style: .verbatim, removeFillers: false, autoPunctuate: false),
+                                     pasteboard: FakePasteboard(), revealer: revealer,
+                                     onManuallySaved: { h.viewModel.recordManualExport($0, for: item) })
+
+        let saved = destination.file("recovered.txt")
+        try Data(result.rendered.utf8).write(to: saved)
+        result.recordSaved(saved)
+
+        result.reveal()
+        #expect(revealer.revealed == [saved])
+        #expect(result.exportMessage == "Saved to \(ResultViewModel.abbreviate(saved))")
+        #expect(try String(contentsOf: saved, encoding: .utf8) == result.rendered)
+        #expect(h.viewModel.exported(for: item) == saved)
+        #expect(h.viewModel.exportError(for: item) == nil)
+        #expect(await h.exports.waitForExports(of: items))
+        #expect(await h.transcriber.calls == [Self.a])
+    }
+
     @Test("retry refreshes model state first and won't start the queue when no model is installed")
     func retryGuardsOnNeedsModel() async throws {
         let h = try await Harness(installedModel: false)
