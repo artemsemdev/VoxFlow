@@ -1,4 +1,8 @@
 name: VoxFlowStore
+configs:
+  Debug: debug
+  Release: release
+  StoreTesting: debug
 options:
   deploymentTarget:
     macOS: "15.0"
@@ -80,12 +84,40 @@ targets:
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
         DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      configs:
+        StoreTesting:
+          # Keep the production sandbox and app target, with an independent test container.
+          PRODUCT_BUNDLE_IDENTIFIER: dev.artemsem.voxflow.store.ci
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APP_STORE VOXFLOW_STORE_TESTING
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_STYLE: Manual
+          DEVELOPMENT_TEAM: ""
+  VoxFlowStoreUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [VoxFlowStoreUITests]
+    dependencies:
+      - target: VoxFlowStore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.artemsem.voxflow.store.ci.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VoxFlowStore
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
 schemes:
   VoxFlowStore:
     build:
       targets:
         VoxFlowStore: all
+        VoxFlowStoreUITests: [test]
     run:
       config: Debug
+    test:
+      config: StoreTesting
+      gatherCoverageData: true
+      coverageTargets: [VoxFlowStore]
+      targets:
+        - VoxFlowStoreUITests
     archive:
       config: Release
