@@ -24,6 +24,13 @@ struct SettingsPage: View {
             .padding(.horizontal, 20)
             .padding(.top, 16)
 
+            if services.onboardingViewModel.canResumeDictationSetup {
+                Button("Set up dictation", action: services.onboardingViewModel.resumeDictationSetup)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+            }
+
             Group {
                 switch navigation.settingsTab {
                 case .general: GeneralSettingsView(general: SettingsServices.shared.generalViewModel)

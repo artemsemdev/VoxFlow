@@ -7,6 +7,7 @@ versioning.
 
 ## Unreleased — Mac App Store edition
 
+- Offer **Use Files** before granting microphone access. Open Settings to set up dictation later.
 - Prepare a sandboxed build of the original desktop interface with separate local data and Keychain namespaces.
 - Keep the existing desktop app and its data separate; document store privacy and release checks.
 - Scope store dictation, shortcuts and typed snippets to VoxFlow without Accessibility permission.

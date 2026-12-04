@@ -29,6 +29,7 @@ struct OnboardingWindow: View {
 /// clearance for them (D-1: one set of chrome, not a hand-drawn pair layered under the real ones).
 struct OnboardingContentView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var useFilesFocused: Bool
     let viewModel: OnboardingViewModel
     let fnWarningState: FnSystemActionWarningState
     let openKeyboard: @MainActor () -> Void
@@ -53,6 +54,10 @@ struct OnboardingContentView: View {
             footer
         }
         .frame(width: 700, height: 520)
+        .defaultFocus($useFilesFocused, viewModel.step == .welcome || viewModel.offersMicrophoneSettings)
+        .onChange(of: viewModel.offersMicrophoneSettings) { _, isDenied in
+            if isDenied { useFilesFocused = true }
+        }
         // Keep the light canvas while pairing dark semantic text colors with a native dark surface.
         .background(colorScheme == .dark ? Color(nsColor: .windowBackgroundColor)
                     : Color(red: 0.965, green: 0.965, blue: 0.972))
@@ -76,6 +81,19 @@ struct OnboardingContentView: View {
                 Button("Back") { viewModel.back() }
                     .buttonStyle(.bordered)
             }
+            if viewModel.offersUseFiles {
+                if viewModel.step == .welcome || viewModel.offersMicrophoneSettings {
+                    useFilesButton
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    useFilesButton.buttonStyle(.bordered)
+                }
+                if viewModel.offersMicrophoneSettings {
+                    Button("Open Microphone Settings", action: viewModel.openMicrophoneSettings)
+                        .buttonStyle(.bordered)
+                }
+            }
             Spacer()
             pageDots
             Spacer()
@@ -83,6 +101,11 @@ struct OnboardingContentView: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
+    }
+
+    private var useFilesButton: some View {
+        Button("Use Files", action: viewModel.useFiles)
+            .focused($useFilesFocused)
     }
 
     /// 4 dots: `.model` and `.tryIt` both light the 4th — matching the design (ONB-05 shows the same
@@ -101,8 +124,13 @@ struct OnboardingContentView: View {
     private var primaryButton: some View {
         switch viewModel.step {
         case .welcome:
-            Button("Get started") { viewModel.next() }
-                .buttonStyle(.borderedProminent)
+            if viewModel.offersUseFiles {
+                Button("Set up dictation", action: viewModel.next)
+                    .buttonStyle(.bordered)
+            } else {
+                Button("Get started", action: viewModel.next)
+                    .buttonStyle(.borderedProminent)
+            }
         case .permissions:
             if viewModel.showsAccessibilityDenied {
                 // D-2: "Try again" (in the card above) stays the only blue control on ONB-02a — the

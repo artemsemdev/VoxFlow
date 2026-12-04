@@ -88,6 +88,10 @@ struct PermissionsStepView: View {
             Spacer()
             if viewModel.microphone == .granted {
                 grantedLabel
+            } else if viewModel.offersMicrophoneSettings {
+                Text("Microphone access is off")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } else {
                 Button("Allow…") { Task { await viewModel.requestMicrophone() } }
                     .buttonStyle(.borderedProminent)

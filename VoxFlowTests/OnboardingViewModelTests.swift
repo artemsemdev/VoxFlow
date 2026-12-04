@@ -41,8 +41,9 @@ struct OnboardingViewModelTests {
         let dictationSettings: DictationSettings
         let navigation = Navigation()
 
-        init(microphone: PermissionState = .granted, accessibility: Bool = true) throws {
-            permissions = FakePermissions(microphone: microphone, requestResult: .granted, accessibility: accessibility)
+        init(microphone: PermissionState = .granted, accessibility: Bool = true,
+             requestResult: PermissionState = .granted) throws {
+            permissions = FakePermissions(microphone: microphone, requestResult: requestResult, accessibility: accessibility)
             historyStore = try DictationStore(inMemoryWith: nil)
             historyStoreBox = HistoryStoreBox(historyStore)
             dictationSettings = DictationSettings(store: store)
@@ -116,6 +117,83 @@ struct OnboardingViewModelTests {
     func freshState() throws {
         let h = try Harness()
         #expect(h.viewModel().vm.step == .welcome)
+    }
+
+    @Test("Store first run offers Files without requesting microphone",
+          arguments: [PermissionState.notDetermined, .denied])
+    func freshStoreCanUseFiles(microphone: PermissionState) throws {
+        let h = try Harness(microphone: microphone, accessibility: false)
+        let (vm, state, _, _, _) = h.viewModel(requiresAccessibility: false)
+        var dismissed = false
+        vm.dismiss = { dismissed = true }
+
+        #expect(state.launchRoute == .onboarding)
+        #expect(vm.offersUseFiles)
+        vm.useFiles()
+
+        #expect(dismissed)
+        #expect(!state.completed)
+        #expect(OnboardingState(store: h.store).launchRoute == .files)
+        #expect(h.navigation.page == .files)
+        #expect(h.navigation.requestMainWindow)
+        #expect(h.permissions.requests == 0)
+        #expect(h.permissions.prompted == 0)
+    }
+
+    @Test("Store interrupted setup exposes Files, then explicitly resumes dictation",
+          arguments: [OnboardingStep.permissions, .hotkey, .model, .tryIt])
+    func interruptedStoreCanUseFiles(step: OnboardingStep) throws {
+        let h = try Harness(microphone: .denied, accessibility: false)
+        let (vm, _, _, _, scope) = h.viewModel(step: step, requiresAccessibility: false)
+        vm.choose(.handsFree)
+        if step == .tryIt { vm.beginTryIt() }
+
+        #expect(vm.offersUseFiles)
+        vm.useFiles()
+
+        #expect(!scope.isActive)
+        #expect(h.dictationSettings.hotkeyMode == .handsFree)
+        let persisted = OnboardingState(store: h.store)
+        #expect(persisted.launchRoute == .files)
+        let reopened = h.viewModel(step: persisted.step, completed: persisted.completed,
+                                   requiresAccessibility: false).vm
+        #expect(reopened.canResumeDictationSetup)
+        reopened.resumeDictationSetup()
+        #expect(reopened.step == .permissions)
+        #expect(reopened.hotkeyMode == .handsFree)
+        #expect(reopened.offersMicrophoneSettings)
+        #expect(h.navigation.requestOnboarding)
+        #expect(OnboardingState(store: h.store).launchRoute == .files)
+        #expect(h.permissions.requests == 0)
+        reopened.openMicrophoneSettings()
+        #expect(h.permissions.openedMicrophoneSettings == 1)
+    }
+
+    @Test("A Store denial leaves Files and a separate Settings action available")
+    func storeDenialKeepsFilesAvailable() async throws {
+        let h = try Harness(microphone: .notDetermined, accessibility: false, requestResult: .denied)
+        let (vm, _, _, _, _) = h.viewModel(step: .permissions, requiresAccessibility: false)
+        #expect(vm.offersUseFiles && !vm.offersMicrophoneSettings)
+
+        await vm.requestMicrophone()
+
+        #expect(!vm.canContinue)
+        #expect(vm.offersUseFiles && vm.offersMicrophoneSettings)
+        vm.useFiles()
+        #expect(h.navigation.page == .files)
+        #expect(h.permissions.requests == 1)
+        #expect(h.permissions.openedMicrophoneSettings == 0)
+    }
+
+    @Test("Desktop keeps its onboarding and clipboard flow")
+    func desktopDoesNotDeferDictationSetup() throws {
+        let h = try Harness(microphone: .denied, accessibility: false)
+        let (vm, state, _, _, _) = h.viewModel(step: .permissions)
+        #expect(!vm.offersUseFiles)
+        vm.useFiles()
+        #expect(state.launchRoute == .onboarding)
+        #expect(!h.navigation.requestMainWindow)
+        #expect(!vm.canResumeDictationSetup)
     }
 
     @Test("next() advances through the fixed step order and stops at .tryIt")
@@ -327,6 +405,7 @@ struct OnboardingViewModelTests {
         vm.finish()
 
         #expect(state.completed)
+        #expect(state.launchRoute == .home)
         #expect(state.step == .welcome)
         #expect(h.navigation.requestMainWindow)
         #expect(dismissed)

@@ -13,9 +13,12 @@ enum OnboardingStep: Int, CaseIterable, Sendable, Equatable {
 /// again wherever dictation decides whether it can type directly or only copy to the clipboard.
 @Observable @MainActor
 final class OnboardingState {
+    enum LaunchRoute { case onboarding, files, home }
+
     enum Keys {
         static let step = "onboarding.step"
         static let completed = "onboarding.completed"
+        static let dictationDeferred = "onboarding.dictationDeferred"
         static let clipboardFallback = "onboarding.clipboardFallback"
         static let hintShown = "onboarding.hintShown"
     }
@@ -24,6 +27,13 @@ final class OnboardingState {
 
     var step: OnboardingStep { didSet { store.set(String(step.rawValue), forKey: Keys.step) } }
     var completed: Bool { didSet { store.set(completed ? "1" : "0", forKey: Keys.completed) } }
+    var dictationDeferred: Bool { didSet { store.set(dictationDeferred ? "1" : "0", forKey: Keys.dictationDeferred) } }
+
+    var launchRoute: LaunchRoute {
+        if completed { return .home }
+        return dictationDeferred ? .files : .onboarding
+    }
+
     /// MB-00: whether the "VoxFlow lives here" menu bar hint (design page 4) has already been shown
     /// once — `MenuBarServices.showHintIfNeeded()` reads this; `OnboardingViewModel.finish()`'s
     /// `onFinished` hook is what actually triggers a *first* show.
@@ -39,6 +49,7 @@ final class OnboardingState {
         self.store = store
         step = store.string(forKey: Keys.step).flatMap { Int($0) }.flatMap(OnboardingStep.init(rawValue:)) ?? .welcome
         completed = store.string(forKey: Keys.completed) == "1"
+        dictationDeferred = store.string(forKey: Keys.dictationDeferred) == "1"
         accessibilitySkipped = store.string(forKey: Keys.clipboardFallback) == "1"
         hintShown = store.string(forKey: Keys.hintShown) == "1"
     }

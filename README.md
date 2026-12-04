@@ -18,6 +18,9 @@ A separate sandboxed [Mac App Store edition](docs/app-store/README.md) preserves
 and supports dictation inside VoxFlow. Its uploaded candidate awaits owner inspection before Apple review.
 Its features and storage are separate from the desktop release described below.
 
+The next Store build offers **Use Files** during setup without microphone access.
+Choose **Set up dictation** in Settings when you want to enable recording.
+
 ## What works today (2.1.2)
 
 - Microphone tap failures report a recording error; changed hardware formats are rejected before conversion.

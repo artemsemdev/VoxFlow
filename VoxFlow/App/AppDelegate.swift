@@ -130,10 +130,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { try? await AppServices.shared.mcpServerService.start() }
             }
 
-            // First launch (or onboarding never finished): show it instead of the main window —
+            // First launch or interrupted onboarding: show it instead of the main window —
             // closing whatever SwiftUI already opened for `MainWindowID.main` so the two don't both
             // appear.
-            if !AppServices.shared.onboardingState.completed {
+            switch AppServices.shared.onboardingState.launchRoute {
+            case .onboarding:
                 NSApp.windows.first { $0.identifier?.rawValue == MainWindowID.main }?.close()
                 // M-1: `requestOnboarding` is consumed by `.onChange` on the main `Window` scene, which
                 // SwiftUI attaches while building the scene graph — that may not have happened yet at
@@ -144,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor in
                     AppServices.shared.navigation.requestOnboarding = true
                 }
+            case .files:
+                AppServices.shared.navigation.page = .files
+            case .home:
+                break
             }
         }
     }
