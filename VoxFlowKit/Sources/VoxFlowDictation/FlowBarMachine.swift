@@ -312,9 +312,13 @@ public struct FlowBarMachine: Sendable, Equatable {
             state = .discarded
             return [.cancelTimer(.hold), .cancelTimer(.doubleTap), .abortCapture, .startTimer(.dismiss, seconds: config.dismissDiscarded)]
         case (.listening, .microphoneFailed(let e)), (.armed, .microphoneFailed(let e)), (.loadingModel, .microphoneFailed(let e)), (.tapped, .microphoneFailed(let e)):
+            let timers: [FlowBarTimer] = if case .listening = state {
+                [.cap, .silence]
+            } else {
+                [.hold, .doubleTap, .modelLoad]
+            }
             state = .micUnavailable(Self.access(for: e))
-            return [.cancelTimer(.hold), .cancelTimer(.doubleTap), .cancelTimer(.modelLoad),
-                    .cancelTimer(.cap), .cancelTimer(.silence), .abortCapture, .startTimer(.dismiss, seconds: config.dismissError)]
+            return timers.map(FlowBarEffect.cancelTimer) + [.abortCapture, .startTimer(.dismiss, seconds: config.dismissError)]
         case (.listening, .deviceChanged(name: nil)), (.armed, .deviceChanged(name: nil)),
              (.loadingModel, .deviceChanged(name: nil)), (.tapped, .deviceChanged(name: nil)):
             state = .micUnavailable(.noDevice)
