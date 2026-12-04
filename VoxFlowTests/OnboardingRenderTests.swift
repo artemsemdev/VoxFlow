@@ -1,6 +1,5 @@
 import AppKit
 import CryptoKit
-import Observation
 import SwiftUI
 import Testing
 import VoxFlowCore
@@ -105,12 +104,12 @@ struct OnboardingRenderTests {
             // never fires). `waitForSleepers(1)` makes this deterministic, same fix as the unit test.
             await bundle.clock.waitForSleepers(1)
             await bundle.clock.advance(by: 1)
-            await waitFor { bundle.vm.showsAccessibilityDenied }
+            await waitForObservation { bundle.vm.showsAccessibilityDenied }
         },
         RenderCase(name: "3-hotkey", step: .hotkey, fnAction: .changeInputSource) { _ in },
         RenderCase(name: "3a-hotkey-fn-unknown", step: .hotkey, fnAction: .unknown) { _ in },
         RenderCase(name: "4-model", step: .model) { bundle in
-            await waitFor { bundle.vm.modelRow != nil }
+            await waitForObservation { bundle.vm.modelRow != nil }
         },
         // `render()` attaches the production view to its native host before configuration, so the
         // Try It view's own `.onAppear` starts the exercise exactly as it does in the app.
@@ -119,12 +118,12 @@ struct OnboardingRenderTests {
             // M-7: exercises the result chip — the most distinctive element on ONB-05 — which no
             // render case previously drove to `.inserted`.
             bundle.dictation.fn(.down)
-            await waitFor { isArmed(bundle.dictation.state) }
+            await waitForObservation { isArmed(bundle.dictation.state) }
             await bundle.clock.waitForSleepers(1)
             await bundle.clock.advance(by: 0.3)   // past the 0.25 s hold threshold: armed → listening
-            await waitFor { isListening(bundle.dictation.state) }
+            await waitForObservation { isListening(bundle.dictation.state) }
             bundle.dictation.fn(.up)
-            await waitFor { bundle.vm.tryItResult != nil }
+            await waitForObservation { bundle.vm.tryItResult != nil }
         },
     ]
 
@@ -182,20 +181,6 @@ struct OnboardingRenderTests {
                 }
             }
             #expect(readablePixels > 100, "Welcome title, subtitle and chips must remain readable in each appearance")
-        }
-    }
-
-    /// Observe the actual consumer state instead of assuming a fixed number of scheduler turns.
-    /// AsyncStream safely coalesces a change even when it arrives before the waiter starts.
-    private static func waitFor(_ condition: @escaping @MainActor () -> Bool) async {
-        while !Task.isCancelled {
-            let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-            let satisfied = withObservationTracking(condition, onChange: {
-                continuation.yield(())
-                continuation.finish()
-            })
-            if satisfied { continuation.finish(); return }
-            for await _ in changes { break }
         }
     }
 
