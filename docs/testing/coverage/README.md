@@ -78,3 +78,12 @@ The test totals use each case's argument results when Xcode reports arguments.
 A skipped case with no reported arguments remains a single skipped result entry.
 Compare these aggregates and the per-path lines, and update the skip and journey
 registers only from observed outcomes. Keep raw Xcode output private.
+
+## Verify Xcode results before deriving coverage
+
+Add `--enforce-test-policy desktop` to `derive.py` to reject empty, failed, skipped
+or inconsistent results. Only Desktop skips in the baseline register are allowed.
+Use `--enforce-test-policy store` for the Store result, which has no registered
+skips. Both choices reject failed or duplicate parameterized invocations before
+writing coverage reports. Run `check_build_logs.py` as shown above to verify build
+and test logs and structured warnings across Xcode versions.
