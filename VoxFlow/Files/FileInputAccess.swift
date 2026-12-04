@@ -1,25 +1,25 @@
 import Foundation
-import Synchronization
+import VoxFlowCore
+import VoxFlowFiles
 
-/// Selected input files remain readable for duration checks, queued work and retries this session.
-/// Only successful security-scope acquisitions need a matching release. No bookmarks or paths persist.
-final class FileInputAccess: Sendable {
-    private let urls = Mutex<Set<URL>>([])
+/// Acquires scopes from the original URLs before an asynchronous duration check or queue add.
+struct FileInputAccess: Sendable {
     private let start: @Sendable (URL) -> Bool
     private let stop: @Sendable (URL) -> Void
 
     init(start: @escaping @Sendable (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
          stop: @escaping @Sendable (URL) -> Void = { $0.stopAccessingSecurityScopedResource() }) {
-        self.start = start; self.stop = stop
+        self.start = start
+        self.stop = stop
     }
 
-    func retain(_ selected: [URL]) {
-        urls.withLock { active in
-            for url in selected where !active.contains(url) {
-                if start(url) { active.insert(url) }
-            }
+    func acquire(_ selected: [URL]) -> [URL: FileInputLease] {
+        var leases: [URL: FileInputLease] = [:]
+        for url in selected where SupportedAudio.isSupported(url) {
+            let path = url.standardizedFileURL
+            guard leases[path] == nil, start(url) else { continue }
+            leases[path] = FileInputLease { [stop] in stop(url) }
         }
+        return leases
     }
-
-    deinit { urls.withLock { active in active.forEach(stop) } }
 }

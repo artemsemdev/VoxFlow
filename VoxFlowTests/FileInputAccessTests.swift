@@ -5,20 +5,24 @@ import Testing
 
 @Suite("Selected file access lifetime")
 struct FileInputAccessTests {
-    @Test func balancesSuccessfulScopesAndDoesNotDoubleAcquire() {
-        let acquired = Counter(), released = Counter()
+    @Test func balancesIndependentScopesForTheSameFile() {
+        let acquired = Mutex(0), released = Mutex(0)
         let granted = URL(fileURLWithPath: "/tmp/granted.aiff")
         let ordinary = URL(fileURLWithPath: "/tmp/ordinary.aiff")
-        var access: FileInputAccess? = FileInputAccess(start: { url in
+        let access = FileInputAccess(start: { url in
             acquired.withLock { $0 += 1 }; return url == granted
         }, stop: { url in
             #expect(url == granted); released.withLock { $0 += 1 }
         })
-        access?.retain([granted, ordinary, granted])
-        access?.retain([granted])
-        #expect(acquired.withLock { $0 } == 2)
+        var first = access.acquire([granted, ordinary, granted])
+        var second = access.acquire([granted])
+        #expect(first.count == 1)
+        #expect(second.count == 1)
+        #expect(acquired.withLock { $0 } == 3)
         #expect(released.withLock { $0 } == 0)
-        access = nil
+        first.removeAll()
         #expect(released.withLock { $0 } == 1)
+        second.removeAll()
+        #expect(released.withLock { $0 } == 2)
     }
 }

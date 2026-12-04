@@ -46,7 +46,6 @@ final class StoreAppDelegate: NSObject, NSApplicationDelegate {
                 for item in await services.queue.items { await services.queue.cancel(id: item.id) }
                 await services.queue.waitUntilIdle()
                 await services.engine.shutdown()
-                services.releaseInputAccess()
             }, quit: { sender.terminate(nil) })
         }
         Task { await quit?.request() }

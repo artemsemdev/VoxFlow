@@ -23,7 +23,6 @@ final class StoreServices {
     let dictation: DictationController
     var state: FlowBarState = .idle
     var isRequestingMicrophone = false
-    private var inputAccess: Set<URL> = []
 
     private init() {
         let preferences = UserDefaultsKeyValueStore()
@@ -93,14 +92,6 @@ final class StoreServices {
 
     /// Keep the picker grants alive through duration inspection, queueing and decoding.
     func importFiles(_ urls: [URL]) async {
-        for url in urls where !inputAccess.contains(url) {
-            if url.startAccessingSecurityScopedResource() { inputAccess.insert(url) }
-        }
         await files.addFiles(urls)
-    }
-
-    func releaseInputAccess() {
-        for url in inputAccess { url.stopAccessingSecurityScopedResource() }
-        inputAccess.removeAll()
     }
 }

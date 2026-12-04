@@ -43,6 +43,15 @@ public enum FileQueueEvent: Sendable, Equatable {
     case idle
 }
 
+/// Keeps a selected file accessible while queued or being read. The caller acquires the grant.
+public final class FileInputLease: Sendable {
+    private let release: @Sendable () -> Void
+
+    public init(release: @escaping @Sendable () -> Void) { self.release = release }
+
+    deinit { release() }
+}
+
 /// The Files page's queue (design MW-06): sequential, failed rows skipped, duplicates collapsed.
 public actor FileQueue {
     public private(set) var items: [QueueItem] = []
@@ -55,6 +64,7 @@ public actor FileQueue {
     private let durations: any AudioDurationProviding
     private let supportedExtensions: Set<String>
     private let options: @Sendable () -> TranscriptionOptions
+    private var inputLeases: [UUID: FileInputLease] = [:]
     private var worker: Task<Void, Never>?
     private var currentJob: Task<Void, Never>?
     private var currentID: UUID?
@@ -103,12 +113,17 @@ public actor FileQueue {
     /// is awaited — the dedupe check and the append happen with no suspension between them, so a
     /// second `add` racing on the same URL always sees the row already there instead of also
     /// passing the dedupe check and creating a second one.
+    ///
+    /// Optional input grants are keyed by standardized file URL. The queue retains each grant
+    /// for pending work and retries, and active readers retain their own copy.
     @discardableResult
-    public func add(_ urls: [URL]) async -> [QueueItem] {
+    public func add(_ urls: [URL], inputAccess: [URL: FileInputLease] = [:]) async -> [QueueItem] {
         var added: [QueueItem] = []
         for raw in urls {
             let url = raw.standardizedFileURL
+            let lease = inputAccess[url]
             if let index = items.firstIndex(where: { $0.url == url && !$0.isDone }) {
+                if let lease { inputLeases[items[index].id] = lease }
                 items[index].duplicates += 1
                 switch items[index].status {
                 case .failed, .cancelled: items[index].status = .queued
@@ -125,7 +140,10 @@ public actor FileQueue {
             publish(.added(item))
             if case .failed = item.status { publish(.finished(item)) }
             if case .queued = item.status {
+                inputLeases[item.id] = lease
                 let duration = try? await durations.duration(of: url)
+                // Removal may have dropped the queue's ownership while the reader was suspended.
+                withExtendedLifetime(lease) {}
                 update(item.id) { $0.duration = duration }
             }
             added.append(items.first(where: { $0.id == item.id }) ?? item)
@@ -135,6 +153,7 @@ public actor FileQueue {
 
     public func remove(id: UUID) {
         if currentID == id { currentJob?.cancel() }
+        inputLeases[id] = nil
         items.removeAll { $0.id == id }
         publish(.removed(id))
     }
@@ -185,7 +204,12 @@ public actor FileQueue {
             currentID = item.id
             update(item.id) { $0.status = .running(progress: 0) }
             lastPublishedProgress[item.id] = 0
-            let job = Task { await self.transcribe(item) }
+            let lease = inputLeases[item.id]
+            let job = Task {
+                // Cancellation requests do not end an in-flight read synchronously.
+                defer { withExtendedLifetime(lease) {} }
+                await self.transcribe(item)
+            }
             currentJob = job
             await job.value
             currentJob = nil
@@ -224,6 +248,7 @@ public actor FileQueue {
                 updateContinuation.yield(update)
             }
             await drainUpdates()
+            inputLeases[item.id] = nil
             update(item.id) { $0.status = .done(document) }
             if let finished = items.first(where: { $0.id == item.id }) { publish(.finished(finished)) }
         } catch FileTranscriptionError.cancelled {
