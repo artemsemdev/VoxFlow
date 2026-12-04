@@ -105,8 +105,10 @@ struct FlowBarContent: Hashable {
                                    timer: nil, timerIsAmber: false, trailing: nil)
 
         case .micUnavailable(let access):
-            return FlowBarContent(leading: .dot(.error), title: micTitle(access), subtitle: nil, showsWaveform: false,
-                                   timer: nil, timerIsAmber: false, trailing: .button(.openSettings))
+            return FlowBarContent(leading: .dot(.error), title: micTitle(access),
+                                   subtitle: access == .restricted ? "Contact your administrator" : nil,
+                                   showsWaveform: false, timer: nil, timerIsAmber: false,
+                                   trailing: access == .restricted ? nil : .button(.openSettings))
 
         case .modelNotInstalled(let sizeBytes):
             return FlowBarContent(leading: .dot(.warning), title: "Speech model not installed", subtitle: nil,
@@ -134,6 +136,7 @@ struct FlowBarContent: Hashable {
     private static func micTitle(_ access: MicrophoneAccess) -> String {
         switch access {
         case .denied: "Microphone access needed"
+        case .restricted: "Microphone access is restricted"
         case .noDevice: "No microphone"
         case .inUse(let app): app.map { "Microphone in use by \($0)" } ?? "Microphone in use by another app"
         case .granted: "Microphone unavailable"

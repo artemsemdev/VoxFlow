@@ -86,16 +86,22 @@ struct PermissionsStepView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            if viewModel.microphone == .granted {
+            switch viewModel.microphone {
+            case .granted:
                 grantedLabel
-            } else if viewModel.offersMicrophoneSettings {
-                Text("Microphone access is off")
+            case .denied:
+                Text(PermissionState.deniedMessage)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            } else {
-                Button("Allow…") { Task { await viewModel.requestMicrophone() } }
+            case .restricted:
+                Text(PermissionState.restrictedMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .notDetermined:
+                Button("Allow Microphone") { Task { await viewModel.requestMicrophone() } }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .disabled(viewModel.isRequestingMicrophone)
             }
         }
         .padding(.horizontal, 16)

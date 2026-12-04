@@ -71,13 +71,14 @@ struct DictationControllerTests {
         init(result: DictationResult = DictationResult(text: "hello there world", rawText: "hello there world", segments: [], language: nil, duration: 2, lowConfidence: false),
              preflight: Preflight = Preflight(excludedApp: nil, secureInput: false, microphone: .granted, model: .loaded),
              ephemeral: @escaping @Sendable () -> Bool = { false },
+             microphonePermissionError: @escaping @Sendable () -> MicrophoneError? = { nil },
              beforePreflight: @escaping @Sendable () async -> Void = {}) async {
             transcriber = FakeDictationTranscriber(result: result)
             controller = DictationController(config: FlowBarConfig(), microphone: mic, transcriber: transcriber, inserter: inserter, clock: clock,
                                              preflight: { [preflightCalls] in preflightCalls.append(1); await beforePreflight(); return preflight }, loadModel: {}, options: { TranscriptionOptions() },
                                              onSave: { [saved] r, app in saved.append((r, app)) },
                                              copyToClipboard: { [clipboard] t in clipboard.append(t) },
-                                             ephemeral: ephemeral)
+                                             ephemeral: ephemeral, microphonePermissionError: microphonePermissionError)
             states = await controller.states().makeAsyncIterator()
         }
 
@@ -106,6 +107,38 @@ struct DictationControllerTests {
         await h.clock.waitForSleepers(1)                 // dismiss
         await h.clock.advance(by: 1.5)
         #expect(await h.next() == .idle)
+    }
+
+    @Test("revocation releases capture and re-grant only records after two explicit gestures")
+    func revokedWhileRecording() async {
+        let permission = Mutex<MicrophoneError?>(nil)
+        let h = await Harness(microphonePermissionError: { permission.withLock { $0 } })
+        await h.controller.shortcutDown(.pushToTalk)
+        guard case .listening = await h.next() else { Issue.record("expected listening"); return }
+        await h.mic.waitUntilCapturing()
+
+        permission.withLock { $0 = .accessDenied }
+        await h.controller.refreshMicrophonePermission()
+        #expect(await h.next() == .micUnavailable(.denied))
+        await h.mic.waitUntilStopped()
+        #expect(h.inserter.insertedTexts.isEmpty && h.saved.items.isEmpty)
+
+        permission.withLock { $0 = nil }
+        await h.controller.refreshMicrophonePermission()
+        #expect(h.mic.startCount == 1)
+
+        for expected in [2, 3] {
+            await h.controller.shortcutDown(.pushToTalk)
+            guard case .listening = await h.next() else { Issue.record("expected retry to listen"); return }
+            await h.mic.waitUntilCapturing()
+            h.mic.emit(rms: 0.3, seconds: 1)
+            await h.controller.pushToTalkReleased()
+            guard case .processing = await h.next() else { Issue.record("expected processing"); return }
+            await h.mic.waitUntilStopped()
+            #expect(await h.next() == .inserted(appName: "Mail", words: 3, limitReached: false))
+            await h.saved.waitUntilCount(expected - 1)
+            #expect(h.mic.startCount == expected && h.mic.stopCount == expected)
+        }
     }
 
     @Test("device changes are forwarded while captured audio remains continuous")
