@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Synchronization
 import Testing
 import VoxFlowCore
@@ -98,6 +99,22 @@ struct FilesViewModelTests {
             for _ in 0..<50 { await Task.yield() }
         }
 
+        func waitForQueueSnapshot() async throws {
+            let snapshot = await queue.items
+            while viewModel.items != snapshot {
+                try Task.checkCancellation()
+                let (updates, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+                withObservationTracking {
+                    _ = viewModel.items
+                } onChange: {
+                    continuation.yield(())
+                    continuation.finish()
+                }
+                var iterator = updates.makeAsyncIterator()
+                _ = await iterator.next()
+            }
+        }
+
         /// Same drain, for a job that is deliberately held/parked (so `waitUntilIdle` would never
         /// return): waits for the transcriber to actually be parked, then lets the event pipeline
         /// (which is already fully queued behind that park) catch up.
@@ -168,14 +185,16 @@ struct FilesViewModelTests {
 
     // MARK: 2 — header title/subtitle (design 1c / MW-06x)
 
-    @Test("header title/subtitle for 1 done, 2 need attention")
+    @Test("header title/subtitle for 1 done, 2 need attention", .timeLimit(.minutes(1)))
     func headerTexts() async throws {
         let h = try await Harness()
         await h.transcriber.script(Self.a, .failure(.decodeFailed("corrupt")))
         await h.transcriber.script(Self.b, .document(Self.doc(Self.b)))
         await h.viewModel.addFiles([Self.a, Self.b, Self.bad])   // bad fails on add (unsupported)
+        try await h.waitForQueueSnapshot()
         await h.viewModel.transcribeAll()
-        await h.settle()
+        await h.queue.waitUntilIdle()
+        try await h.waitForQueueSnapshot()
         #expect(h.viewModel.headerTitle == "Queue · 3 files")
         // 2892 + 724 = 3616 s → hoursMinutes rounds to 60 min → "1 h" (not "1 h 0 min").
         #expect(FilesViewModel.hoursMinutes(3616) == "1 h")
