@@ -56,7 +56,6 @@ xcodebuild -project VoxFlowStore.xcodeproj -xcconfig Build.xcconfig -scheme VoxF
 xcrun xcresulttool get object --legacy --path "$scratch/Store.xcresult" --format json > "$scratch/result.json"
 python3 scripts/check_build_logs.py "$scratch/store-test.log" --xcresult-json "$scratch/result.json"
 python3 scripts/store_ci.py summary "$scratch/Store.xcresult" "$scratch/result.json"
-python3 scripts/store_ci.py summary "$scratch/Store.xcresult"
 ```
 
 Before any upload, verify the archive's signature and entitlements. Inspect the actual
