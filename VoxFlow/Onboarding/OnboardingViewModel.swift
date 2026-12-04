@@ -87,6 +87,30 @@ final class OnboardingViewModel {
 
     // MARK: Navigation
 
+    var offersUseFiles: Bool { !requiresAccessibility && !state.completed }
+    var offersMicrophoneSettings: Bool { offersUseFiles && step == .permissions && microphone == .denied }
+    var canResumeDictationSetup: Bool { offersUseFiles && state.dictationDeferred }
+
+    func useFiles() {
+        guard offersUseFiles else { return }
+        state.dictationDeferred = true
+        transition(to: .welcome)
+        navigation.page = .files
+        navigation.requestMainWindow = true
+        dismiss()
+    }
+
+    func resumeDictationSetup() {
+        guard canResumeDictationSetup else { return }
+        transition(to: .permissions)
+        navigation.requestOnboarding = true
+    }
+
+    func openMicrophoneSettings() {
+        guard offersMicrophoneSettings else { return }
+        permissions.openMicrophoneSettings()
+    }
+
     var canContinue: Bool {
         switch step {
         case .welcome, .hotkey, .tryIt: true
@@ -134,6 +158,7 @@ final class OnboardingViewModel {
     func finish() {
         endTryIt()
         state.completed = true
+        state.dictationDeferred = false
         // Both the persisted step (N-3: relaunch resumes at `.welcome`, not a completed flow's last
         // step) and the in-memory one — the VM is process-lifetime in `AppServices`, so a stale
         // in-memory `.tryIt` would otherwise disagree with `state.step` for the rest of the session.
@@ -305,7 +330,7 @@ final class OnboardingViewModel {
     /// alert-driven recovery (retry / "Use the N model") — auto-advances to ONB-05, not just the
     /// happy-path `download()` call.
     private func advanceIfInstalled() {
-        if modelRow?.state == .installed { next() }
+        if step == .model, modelRow?.state == .installed { next() }
     }
 
     // MARK: Try it (ONB-05)
