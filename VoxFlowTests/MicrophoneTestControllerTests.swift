@@ -37,6 +37,43 @@ struct MicrophoneTestControllerTests {
         #expect(microphone.startCount == 0 && player.played.isEmpty)
         #expect(model.message != nil)
     }
+
+    @Test("an initial grant requires a new recording action")
+    func grantNeedsFreshTest() async {
+        let microphone = FakeMicrophone(), player = Player()
+        let permissions = FakePermissions(microphone: .notDetermined, requestResult: .granted, accessibility: false)
+        let model = MicrophoneTestController(microphone: microphone, player: player,
+                                             permissions: permissions, clock: FakeClock(), canStart: { true })
+        model.start()
+        await model.waitUntilFinished()
+        #expect(permissions.requests == 1 && microphone.startCount == 0)
+
+        model.start()
+        await microphone.waitUntilCapturing()
+        model.stop()
+        await model.waitUntilFinished()
+        #expect(permissions.requests == 1 && microphone.stopCount == 1)
+    }
+
+    @Test("losing access during a test releases the input and drops the private recording")
+    func revokedDuringTest() async {
+        let microphone = FakeMicrophone(), player = Player()
+        let permissions = FakePermissions(microphone: .granted, requestResult: .granted, accessibility: false)
+        let model = MicrophoneTestController(microphone: microphone, player: player,
+                                             permissions: permissions, clock: FakeClock(), canStart: { true })
+        model.start()
+        await microphone.waitUntilCapturing()
+        permissions.setMicrophone(.denied)
+        model.refreshMicrophonePermission()
+        await model.waitUntilFinished()
+        #expect(model.offersMicrophoneSettings && model.state == .idle)
+        #expect(microphone.stopCount == 1 && player.played.isEmpty)
+
+        permissions.setMicrophone(.granted)
+        model.refreshMicrophonePermission()
+        #expect(!model.offersMicrophoneSettings && model.message == nil)
+        #expect(microphone.startCount == 1)
+    }
     @Test("cancellation clears samples and stops capture without playback")
     func cancellation() async {
         let microphone = FakeMicrophone(), player = Player()

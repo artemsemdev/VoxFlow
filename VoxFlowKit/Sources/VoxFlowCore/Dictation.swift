@@ -19,6 +19,7 @@ public struct AudioChunk: Sendable, Equatable {
 
 public enum MicrophoneError: Error, Equatable, Sendable {
     case accessDenied
+    case accessRestricted
     case noInputDevice
     case inUse(by: String?)
     /// The audio engine could not start or stopped; the other app, when known, is in the string.

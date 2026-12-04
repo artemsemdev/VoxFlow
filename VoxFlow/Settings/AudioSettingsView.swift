@@ -81,6 +81,9 @@ struct AudioSettingsBody: View {
                 if let message = test.message {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                 }
+                if test.offersMicrophoneSettings {
+                    Button("Open Microphone Settings", action: test.openMicrophoneSettings)
+                }
             }
         }
         .padding(20)

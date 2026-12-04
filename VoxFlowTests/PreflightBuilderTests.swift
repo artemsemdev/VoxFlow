@@ -53,15 +53,18 @@ struct PreflightBuilderTests {
         #expect(frontmostS.withLock { $0 } == [])
     }
 
-    @Test("not-determined microphone permission is requested once; denied stays denied")
+    @Test("preflight never prompts, including when a previously granted microphone needs permission again")
     func microphone() async {
         let (b, perms, cap, _, _) = await builder(mic: .notDetermined, requestResult: .granted)
-        #expect(await b.preflight().microphone == .granted)
-        #expect(perms.requests == 1)
-        #expect(cap.withLock { $0 } == 1)
+        #expect(await b.preflight().microphone == .denied)
+        #expect(perms.requests == 0)
+        #expect(cap.withLock { $0 } == 0)
         let (d, _, capD, _, _) = await builder(mic: .denied)
         #expect(await d.preflight().microphone == .denied)
         #expect(capD.withLock { $0 } == 0)
+        let (r, restricted, capR, _, _) = await builder(mic: .restricted)
+        #expect(await r.preflight().microphone == .restricted)
+        #expect(restricted.requests == 0 && capR.withLock { $0 } == 0)
     }
 
     @Test("privacy is rechecked after suspended readiness without retargeting the original app",

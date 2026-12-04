@@ -28,6 +28,7 @@ final class OnboardingViewModel {
 
     private(set) var step: OnboardingStep
     private(set) var microphone: PermissionState
+    private(set) var isRequestingMicrophone = false
     private(set) var accessibilityGranted: Bool
     /// ONB-02a: the Accessibility row switches to the amber "not granted" / "Try again" variant only
     /// once the user has had a chance to grant it and a poll still finds it untrusted (M-4) — not the
@@ -88,7 +89,10 @@ final class OnboardingViewModel {
     // MARK: Navigation
 
     var offersUseFiles: Bool { !requiresAccessibility && !state.completed }
-    var offersMicrophoneSettings: Bool { offersUseFiles && step == .permissions && microphone == .denied }
+    var offersMicrophoneSettings: Bool { step == .permissions && microphone == .denied }
+    var shouldFocusUseFiles: Bool {
+        offersUseFiles && (step == .welcome || offersMicrophoneSettings || (step == .permissions && microphone == .restricted))
+    }
     var canResumeDictationSetup: Bool { offersUseFiles && state.dictationDeferred }
 
     func useFiles() {
@@ -171,14 +175,20 @@ final class OnboardingViewModel {
 
     // MARK: Permissions (ONB-02 / ONB-02a)
 
-    private func refreshPermissions() {
+    func refreshPermissions() {
         microphone = permissions.microphone()
         accessibilityGranted = requiresAccessibility && permissions.accessibilityTrusted(prompt: false)
         if accessibilityGranted { showsAccessibilityDenied = false }
     }
 
     func requestMicrophone() async {
-        microphone = await permissions.requestMicrophone()
+        guard step == .permissions, !isRequestingMicrophone, !Task.isCancelled else { return }
+        refreshPermissions()
+        guard microphone == .notDetermined else { return }
+        isRequestingMicrophone = true
+        defer { isRequestingMicrophone = false }
+        _ = await permissions.requestMicrophone()
+        refreshPermissions()
     }
 
     /// Sends the user to System Settings; the row stays in its neutral state until the first poll

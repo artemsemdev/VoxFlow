@@ -7,6 +7,10 @@ versioning.
 
 - Resume an interrupted model install offline when the full download is already on disk.
 
+### Permissions
+
+- Explain microphone restrictions, offer recovery after denial, and stop affected capture when access is revoked.
+
 ## Unreleased — Mac App Store edition
 
 - Offer **Use Files** before granting microphone access. Open Settings to set up dictation later.
