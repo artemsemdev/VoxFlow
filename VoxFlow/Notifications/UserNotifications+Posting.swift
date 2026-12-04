@@ -26,9 +26,19 @@ final class UserNotificationsPoster: NSObject, NotificationPosting, Sendable {
         UNUserNotificationCenter.current().delegate = self
     }
 
-    /// `.alert` + `.sound` only (ruling 8) — no `.badge`, VoxFlow's Dock icon carries no count.
+    /// Read the current grant so changes in System Settings take effect on the next completion.
     func authorize() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        let center = UNUserNotificationCenter.current()
+        switch await center.notificationSettings().authorizationStatus {
+        case .notDetermined:
+            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        case .authorized, .provisional:
+            return true
+        case .denied:
+            return false
+        @unknown default:
+            return false
+        }
     }
 
     func post(_ notification: AppNotification) {

@@ -11,12 +11,14 @@ import VoxFlowTestSupport
 /// Records every `authorize()`/`post(_:)` call, `Mutex`-protected so it stays `Sendable` without
 /// `@unchecked` — same reasoning as `UserNotificationsPoster.routes`.
 private final class FakePoster: NotificationPosting, Sendable {
-    private struct State { var authorizeCount = 0; var posted: [AppNotification] = [] }
+    private struct State { var authorized = true; var authorizeCount = 0; var posted: [AppNotification] = [] }
     private let state = Mutex(State())
 
     func authorize() async -> Bool {
-        state.withLock { $0.authorizeCount += 1 }
-        return true
+        state.withLock {
+            $0.authorizeCount += 1
+            return $0.authorized
+        }
     }
 
     func post(_ notification: AppNotification) {
@@ -25,6 +27,7 @@ private final class FakePoster: NotificationPosting, Sendable {
 
     var authorizeCount: Int { state.withLock { $0.authorizeCount } }
     var posted: [AppNotification] { state.withLock { $0.posted } }
+    func setAuthorized(_ authorized: Bool) { state.withLock { $0.authorized = authorized } }
 }
 
 @Suite("NotificationCoordinator") @MainActor
@@ -140,6 +143,34 @@ struct NotificationCoordinatorTests {
         #expect(notification.body == "interview-raw.m4a transcribed · 1:05 · TXT saved to \(folder)")
         #expect(notification.route == .filesResult(itemID: item.id))
         #expect(poster.authorizeCount == 1)
+    }
+
+    @Test("declining notifications leaves the export accessible and a later grant enables alerts")
+    func deniedDoesNotSubmit() async throws {
+        let files = FilesHarness()
+        await files.transcriber.script(Self.fileURL, .document(Self.document(duration: 65)))
+        let poster = FakePoster()
+        poster.setAuthorized(false)
+        let coordinator = coordinator(files: files, poster: poster, models: ModelsHarness().viewModel(),
+                                      navigation: Navigation(), isFrontmost: { false })
+
+        await files.queue.add([Self.fileURL])
+        await files.queue.start()
+        await files.queue.waitUntilIdle()
+        let items = await files.queue.items
+        #expect(await files.exports.waitForExports(of: items))
+        let item = try #require(items.first)
+        let exported = try #require(files.exports.url(for: item.id))
+        let completion = AppNotification(body: "Synthetic file exported", route: .filesResult(itemID: item.id))
+
+        await coordinator.postIfNeeded(completion)
+        #expect(poster.posted.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: exported.path))
+
+        poster.setAuthorized(true)
+        await coordinator.postIfNeeded(completion)
+        #expect(poster.posted == [completion])
+        #expect(poster.authorizeCount == 2)
     }
 
     @Test("a custom output folder shows up verbatim in the notification body (I2)")
