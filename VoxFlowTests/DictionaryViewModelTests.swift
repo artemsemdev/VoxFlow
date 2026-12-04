@@ -312,8 +312,9 @@ struct DictionaryViewModelTests {
         contacts.setNames(["Anh Nguyen", "Priya Raghunathan"])
         contacts.fireChange()
 
-        await waitFor { vm.entries.count == 2 }
+        await waitForObservation { vm.contacts == .done(count: 2) && vm.entries.count == 2 }
         #expect(vm.contacts == .done(count: 2))
+        #expect(Set(vm.entries.map(\.word)) == ["Anh Nguyen", "Priya Raghunathan"])
     }
 
     /// F2: the fetch resolves before the (fast) insert loop runs, and `.importing(count:)` reflects
