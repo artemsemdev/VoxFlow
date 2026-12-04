@@ -75,12 +75,15 @@ def enforce_test_policy(tree, summary, allowed_skips):
         result = case["result"]
         if result != "Passed" and (result != "Skipped" or case_id not in allowed_skips):
             raise ValueError(f"{result} case {case_id}")
-        arguments = [node for node in case.get("children", []) if node["nodeType"] == "Arguments"]
-        if len({node["nodeIdentifierURL"] for node in arguments}) != len(arguments):
+        invocations = [node for node in walk(case.get("children", []))
+                       if node["nodeType"] in {"Arguments", "Repetition"}]
+        if len({node["nodeIdentifierURL"] for node in invocations}) != len(invocations):
             raise ValueError(f"Duplicate invocation IDs for {case_id}")
-        for node in arguments:
+        for node in invocations:
             if node["result"] != "Passed":
-                raise ValueError(f"{node['result']} invocation of {case_id}")
+                query = node["nodeIdentifierURL"].partition("?")[2]
+                qualifier = f" ({query})" if query else ""
+                raise ValueError(f"{node['result']} invocation of {case_id}{qualifier}")
     if totals["case_results"].get("Passed", 0) == 0:
         raise ValueError("No passing test cases in the Xcode result")
     return totals
