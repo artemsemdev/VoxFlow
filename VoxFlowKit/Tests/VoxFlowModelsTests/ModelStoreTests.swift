@@ -101,6 +101,43 @@ struct ModelStoreTests {
         #expect(calls.map(\.resumedFrom) == [0, 131_072])
     }
 
+    @Test("after relaunch, a complete partial installs offline without a range request")
+    func completePartialInstallsOffline() async throws {
+        var h = Harness()
+        h.freeSpace = FakeFreeSpace(available: 0)
+        let partial = h.dir.file("big.bin.partial")
+        try Self.bigPayload.write(to: partial)
+        let store = h.store()
+        #expect(await store.state(of: "big") == .paused(bytesWritten: 300_000, total: 300_000))
+
+        let states = try await Self.drain(await store.install(id: "big"))
+
+        #expect(states == [.verifying, .installed])
+        #expect(await h.downloader.calls.isEmpty)
+        #expect(await store.defaultModel(role: .speech)?.id == "big")
+        #expect(try Data(contentsOf: h.dir.file("big.bin")) == Self.bigPayload)
+        #expect(!FileManager.default.fileExists(atPath: partial.path))
+    }
+
+    @Test("a corrupt complete partial is discarded without replacing the installed default")
+    func corruptCompletePartialPreservesDefault() async throws {
+        let h = Harness()
+        await h.serveAll()
+        let store = h.store()
+        _ = try await Self.drain(await store.install(id: "small"))
+        let partial = h.dir.file("big.bin.partial")
+        try Data(repeating: 7, count: Self.bigPayload.count).write(to: partial)
+
+        await #expect(throws: ModelStoreError.checksumMismatch) {
+            _ = try await Self.drain(await store.install(id: "big"))
+        }
+
+        #expect(await h.downloader.calls.count == 1)
+        #expect(await store.state(of: "big") == .notInstalled)
+        #expect(await store.defaultModel(role: .speech)?.id == "small")
+        #expect(!FileManager.default.fileExists(atPath: partial.path))
+    }
+
     @Test("discardDownload removes a partial left by an offline interruption (ST-03o Cancel download)")
     func discardDownloadRemovesPartial() async throws {
         let h = Harness()
