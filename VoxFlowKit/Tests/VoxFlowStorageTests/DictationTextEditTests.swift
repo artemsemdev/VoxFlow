@@ -53,8 +53,14 @@ struct DictationTextEditTests {
         let keyed = try DictationStore(database: database, keyProvider: FakeKeyProvider())
         let original = try keyed.insert(draft)
         let before = try database.queue.read { try Row.fetchOne($0, sql: "SELECT * FROM dictations") }
-        let unreadable = try DictationStore(database: database, keyProvider: wrongKey ? FakeKeyProvider() : nil)
-        #expect(try unreadable.updateText(id: original.id, text: "Attempted overwrite") == nil)
+        if wrongKey {
+            #expect(throws: StorageError.keyLost) {
+                _ = try DictationStore(database: database, keyProvider: FakeKeyProvider())
+            }
+        } else {
+            let unreadable = try DictationStore(database: database, keyProvider: nil)
+            #expect(try unreadable.updateText(id: original.id, text: "Attempted overwrite") == nil)
+        }
         let after = try database.queue.read { try Row.fetchOne($0, sql: "SELECT * FROM dictations") }
         #expect(after == before)
         #expect(try keyed.fetch(limit: 1).first == original)

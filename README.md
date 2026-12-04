@@ -25,7 +25,8 @@ Choose **Set up dictation** in Settings when you want to enable recording.
 
 - Microphone tap failures report a recording error; changed hardware formats are rejected before conversion.
 
-- History provides separate original/inserted copy actions with visible Copied confirmation.
+- History provides separate original/inserted copy actions with visible Copied confirmation. The next
+  build preserves encrypted history in a degraded state after a key loss, including after relaunch.
 
 - Expanded History keeps inserted text inside its column during layout measurement and resizing.
 
