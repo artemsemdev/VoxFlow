@@ -12,6 +12,7 @@ versioning.
 - Keep the existing desktop app and its data separate; document store privacy and release checks.
 - Scope store dictation, shortcuts and typed snippets to VoxFlow without Accessibility permission.
 - Retain selected input-file access through queued transcription and retries; offer only supported local rule targets.
+- Recognize a transcript saved manually after an automatic export fails so it can be revealed and VoxFlow can finish quitting.
 - Validate a signed store candidate with synthetic file transcription, export and in-app snippet expansion.
 - App Store release remains pending owner approval and Apple review.
 

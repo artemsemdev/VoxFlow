@@ -190,6 +190,7 @@ final class FilesViewModel {
     func closeResult() { selected = nil }
     func exported(for item: QueueItem) -> URL? { exports.url(for: item.id) }
     func exportError(for item: QueueItem) -> String? { exports.error(for: item.id) }
+    func recordManualExport(_ url: URL, for item: QueueItem) { exports.recordManualExport(url, for: item.id) }
 
     /// "about 3 min left" for a running row, throttled to one update per second (design 3d).
     func etaText(for item: QueueItem) -> String? {

@@ -45,7 +45,8 @@ struct TranscriptResultView: View {
             Button("Copy") { resultModel.copy() }
             Button("Save as…") {
                 switch SavePanel.save(baseName: resultModel.document.baseName, format: resultModel.format, contents: resultModel.rendered) {
-                case .saved, .cancelled: break
+                case .saved(let url): resultModel.recordSaved(url)
+                case .cancelled: break
                 case .failed(let error): resultModel.report(error: error)
                 }
             }
