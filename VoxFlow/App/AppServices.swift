@@ -399,7 +399,10 @@ final class AppServices {
                 else { dictation.pushToTalkReleased() }
             },
             onHandsFree: { dictation.shortcutDown(.handsFree) },
-            onReinsert: { dictation.reinsertLast(using: reinsertion) }
+            onReinsert: { dictation.reinsertLast(using: reinsertion) },
+            onSourceLoss: {
+                if AppCapabilities.inAppDictation { dictation.inAppFocusLost() }
+            }
         )
         dictationSettings.onShortcutsChange = { [weak fnMonitor] in fnMonitor?.configurationDidChange() }
         shortcutRecorder.onRecordingChange = { [weak fnMonitor] in fnMonitor?.suspensionDidChange() }

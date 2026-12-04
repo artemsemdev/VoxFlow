@@ -172,6 +172,17 @@ final class DictationCoordinator {
         commands.cancelPreparations()
         commands.send { [controller] in await controller.escape() }
     }
+
+    func inAppFocusLost() {
+        guard state == .idle || state.isDismissable else { return }
+        guard pendingActivation != nil || pendingReinsertion != nil else { return }
+        // In-flight preflight can finish after VoxFlow returns to the front. Cancel its original
+        // intent as soon as the local event source loses scope, while existing capture can finish.
+        pendingActivation = nil
+        pendingReinsertion = nil
+        commands.cancelPreparations()
+    }
+
     func anyKey() { commands.send { [controller] in await controller.anyKey() } }
     func copyRaw() { commands.send { [controller] in await controller.copyRaw() } }
     /// FB-09: menu bar / Flow Bar pill "Pause dictation for 1 hour" and "Resume".
