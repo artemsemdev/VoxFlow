@@ -69,7 +69,7 @@ struct FilesViewModelTests {
         /// and seed read — exist, so the row can only ever reach `items` via the initial seed.
         /// `exportDirectory` overrides the auto-export destination (default: a fresh subdirectory).
         init(durations: [URL: TimeInterval] = [a: 2892, b: 724], installedModel: Bool = true, clockStep: TimeInterval = 2,
-             preSeed: [URL] = [], exportDirectory: URL? = nil) async throws {
+             preSeed: [URL] = [], exportDirectory: URL? = nil, inputAccess: FileInputAccess = FileInputAccess()) async throws {
             self.durations = FakeAudioDuration(durations)
             let downloader = FakeModelDownloader()
             let payload = Data(repeating: 1, count: 100)
@@ -88,7 +88,7 @@ struct FilesViewModelTests {
             clock = TestClock(step: clockStep)
             exports = ExportCoordinator(queue: queue, settings: settings, exporter: { TranscriptExporter(directory: exportDir) })
             viewModel = FilesViewModel(queue: queue, settings: settings, modelStore: store, durations: self.durations,
-                                       exports: exports, now: clock.now)
+                                       exports: exports, inputAccess: inputAccess, now: clock.now)
             await viewModel.refreshModelState()
         }
 
@@ -136,7 +136,9 @@ struct FilesViewModelTests {
 
     @Test("a drop over 4 h asks first and adds nothing until confirmed")
     func longAudioPerDrop() async throws {
-        let h = try await Harness(durations: [Self.a: 5 * 3600.0])
+        let released = Mutex(0)
+        let inputAccess = FileInputAccess(start: { _ in true }, stop: { _ in released.withLock { $0 += 1 } })
+        let h = try await Harness(durations: [Self.a: 5 * 3600.0], inputAccess: inputAccess)
         await h.viewModel.addFiles([Self.a])
         #expect(h.viewModel.confirmation == .longAudio(urls: [Self.a], hours: 5))
         #expect(h.viewModel.items.isEmpty)
@@ -144,15 +146,22 @@ struct FilesViewModelTests {
         await h.settle()
         #expect(h.viewModel.confirmation == nil)
         #expect(h.viewModel.items.count == 1)
+        #expect(released.withLock { $0 } == 0)
+        await h.viewModel.remove(try #require(await h.queue.items.first))
+        #expect(released.withLock { $0 } == 1)
     }
 
-    @Test("cancelling the long-audio confirmation leaves the queue empty")
+    @Test("cancelling the long-audio confirmation leaves the queue empty and releases the file grant")
     func longAudioCancelled() async throws {
-        let h = try await Harness(durations: [Self.a: 5 * 3600.0])
+        let released = Mutex(0)
+        let inputAccess = FileInputAccess(start: { _ in true }, stop: { _ in released.withLock { $0 += 1 } })
+        let h = try await Harness(durations: [Self.a: 5 * 3600.0], inputAccess: inputAccess)
         await h.viewModel.addFiles([Self.a])
         #expect(h.viewModel.confirmation == .longAudio(urls: [Self.a], hours: 5))
+        #expect(released.withLock { $0 } == 0)
         h.viewModel.cancelConfirmation()
         #expect(h.viewModel.confirmation == nil)
+        #expect(released.withLock { $0 } == 1)
         await h.settle()
         #expect(h.viewModel.items.isEmpty)
     }

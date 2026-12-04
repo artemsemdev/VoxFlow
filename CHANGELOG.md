@@ -13,6 +13,7 @@ versioning.
 - Scope store dictation, shortcuts and typed snippets to VoxFlow without Accessibility permission.
 - Retain selected input-file access through queued transcription and retries; offer only supported local rule targets.
 - Validate a signed store candidate with synthetic file transcription, export and in-app snippet expansion.
+- Release selected input scopes when a file completes or is removed from the queue.
 - App Store release remains pending owner approval and Apple review.
 
 ## 2.1.2 — 2026-11-11

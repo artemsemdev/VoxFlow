@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import VoxFlowCore
 import VoxFlowTestSupport
@@ -203,6 +204,80 @@ struct FileQueueTests {
         #expect(await queue.items.isEmpty)
         await queue.waitUntilIdle()
         #expect(await queue.isRunning == false)
+    }
+
+    @Test("a cancelled row keeps its file grant for Retry and releases it after success")
+    func inputAccessSurvivesRetry() async {
+        let released = Mutex(0)
+        let transcriber = FakeFileTranscriber()
+        let queue = makeQueue(transcriber)
+        await transcriber.hold(a)
+        await transcriber.script(a, .document(Self.doc(a)))
+        let item = await queue.add([a], inputAccess: [a: FileInputLease { released.withLock { $0 += 1 } }])[0]
+        await queue.start()
+        await transcriber.waitUntilHeld(a)
+
+        await queue.cancel(id: item.id)
+        await queue.waitUntilIdle()
+        #expect(await queue.items[0].status == .cancelled)
+        #expect(released.withLock { $0 } == 0)
+
+        await queue.retry(id: item.id)
+        await queue.start()
+        await queue.waitUntilIdle()
+        #expect(await queue.items[0].status == .done(Self.doc(a)))
+        #expect(released.withLock { $0 } == 1)
+
+        let newItem = await queue.add([a], inputAccess: [a: FileInputLease { released.withLock { $0 += 1 } }])[0]
+        #expect(newItem.id != item.id)
+        #expect(released.withLock { $0 } == 1)
+        await queue.remove(id: newItem.id)
+        #expect(released.withLock { $0 } == 2)
+    }
+
+    @Test("removing a row keeps its file grant until the active reader returns")
+    func inputAccessOutlivesRemoval() async {
+        struct Transcriber: FileTranscribing {
+            let entered = Gate()
+            let finish = Gate()
+            func transcribe(_ url: URL, options: TranscriptionOptions,
+                            update: @Sendable @escaping (FileTranscriptionUpdate) -> Void) async throws -> TranscriptDocument {
+                await entered.open()
+                await finish.wait()
+                return FileQueueTests.doc(url)
+            }
+        }
+        let released = Mutex(0)
+        let transcriber = Transcriber()
+        let queue = FileQueue(transcriber: transcriber, durations: FakeAudioDuration(),
+                              supportedExtensions: ["m4a"], options: { TranscriptionOptions() })
+        let item = await queue.add([a], inputAccess: [a: FileInputLease { released.withLock { $0 += 1 } }])[0]
+        await queue.start()
+        await transcriber.entered.wait()
+        await queue.remove(id: item.id)
+        #expect(await queue.items.isEmpty)
+        #expect(released.withLock { $0 } == 0)
+
+        await transcriber.finish.open()
+        await queue.waitUntilIdle()
+        #expect(released.withLock { $0 } == 1)
+    }
+
+    @Test("removing a row during duration measurement keeps its file grant through the read")
+    func inputAccessOutlivesDurationProbe() async throws {
+        let released = Mutex(0)
+        let duration = GatedDuration()
+        let queue = FileQueue(transcriber: FakeFileTranscriber(), durations: duration,
+                              supportedExtensions: ["m4a"], options: { TranscriptionOptions() })
+        let adding = Task { await queue.add([a], inputAccess: [a: FileInputLease { released.withLock { $0 += 1 } }]) }
+        await duration.waitForCallers(1)
+        let item = try #require(await queue.items.first)
+        await queue.remove(id: item.id)
+        #expect(released.withLock { $0 } == 0)
+
+        await duration.releaseAll()
+        _ = await adding.value
+        #expect(released.withLock { $0 } == 1)
     }
 
     @Test("start is idempotent while running")
