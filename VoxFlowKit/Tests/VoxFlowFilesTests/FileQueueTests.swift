@@ -235,7 +235,7 @@ struct FileQueueTests {
         #expect(released.withLock { $0 } == 2)
     }
 
-    @Test("removing a row keeps its file grant until the active reader returns")
+    @Test("a new row for the same file has its own grant while a removed row is still reading")
     func inputAccessOutlivesRemoval() async {
         struct Transcriber: FileTranscribing {
             let entered = Gate()
@@ -248,6 +248,7 @@ struct FileQueueTests {
             }
         }
         let released = Mutex(0)
+        let replacementReleased = Mutex(0)
         let transcriber = Transcriber()
         let queue = FileQueue(transcriber: transcriber, durations: FakeAudioDuration(),
                               supportedExtensions: ["m4a"], options: { TranscriptionOptions() })
@@ -257,6 +258,18 @@ struct FileQueueTests {
         await queue.remove(id: item.id)
         #expect(await queue.items.isEmpty)
         #expect(released.withLock { $0 } == 0)
+
+        let replacement = await queue.add([a], inputAccess: [
+            a: FileInputLease { replacementReleased.withLock { $0 += 1 } },
+        ])[0]
+        #expect(replacement.id != item.id)
+        #expect(await queue.items.first?.status == .queued)
+        #expect(released.withLock { $0 } == 0)
+        #expect(replacementReleased.withLock { $0 } == 0)
+
+        await queue.remove(id: replacement.id)
+        #expect(released.withLock { $0 } == 0)
+        #expect(replacementReleased.withLock { $0 } == 1)
 
         await transcriber.finish.open()
         await queue.waitUntilIdle()
