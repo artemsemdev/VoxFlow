@@ -162,14 +162,17 @@ struct HistoryFilterTests {
         })
         vm.dateRange = .allTime
         await vm.load()
-        vm.delete(vm.records[0])
+        let original = try #require(vm.records.first)
+        vm.delete(original)
         await gate.waitForSleepers(1)
         vm.undo()
         for _ in 0..<2_000 where (try? h.service.store!.count()) == 1 { await Task.yield() }
         #expect(await h.service.count() == 1) // Reinsertion must not overtake the pending delete.
         await gate.advance(by: 1)
-        for _ in 0..<2_000 where vm.records.isEmpty { await Task.yield() }
+        await waitForObservation { !vm.records.isEmpty }
         #expect(vm.records.count == 1)
+        #expect(vm.records.first?.id != original.id)
+        #expect(vm.records.first?.text == original.text)
         #expect(await h.service.count() == 1)
     }
 
