@@ -5,6 +5,8 @@ versioning.
 
 ## Unreleased
 
+- Keep encrypted history unavailable until the original key can unlock it, including after relaunch.
+
 ## Unreleased — Mac App Store edition
 
 - Offer **Use Files** before granting microphone access. Open Settings to set up dictation later.

@@ -55,21 +55,26 @@ public final class DictationStore: Sendable {
     public init(database: VoxFlowDatabase, keyProvider: (any HistoryKeyProviding)?) throws {
         self.database = database
         self.queue = database.queue
-        var isNewlyCreated = false
         if let keyProvider {
             let historyKey = try keyProvider.historyKey()
-            cipher = DictationCipher(key: historyKey.key)
-            isNewlyCreated = historyKey.isNewlyCreated
+            let candidate = DictationCipher(key: historyKey.key)
+            try queue.read { db in
+                // A persisted replacement is no longer marked new on the next launch. Existing
+                // ciphertext must authenticate before enabling history or starting retention.
+                let rows = try Row.fetchCursor(db, sql: "SELECT text, raw_text FROM dictations WHERE encrypted = 1 ORDER BY id DESC")
+                guard var row = try rows.next() else { return }
+                guard !historyKey.isNewlyCreated else { throw StorageError.keyLost }
+                while true {
+                    let text: Data = row["text"]
+                    let raw: Data = row["raw_text"]
+                    if (try? candidate.open(text)) != nil || (try? candidate.open(raw)) != nil { return }
+                    guard let next = try rows.next() else { throw StorageError.keyLost }
+                    row = next
+                }
+            }
+            cipher = candidate
         } else {
             cipher = nil
-        }
-
-        // A key provider that just generated (rather than re-derived/re-read) the key it handed back,
-        // over a database that already has encrypted rows, means the original key material is gone —
-        // regenerating would leave every existing row permanently undecryptable with no warning.
-        if keyProvider != nil, isNewlyCreated {
-            let encryptedCount = try queue.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM dictations WHERE encrypted = 1") ?? 0 }
-            if encryptedCount > 0 { throw StorageError.keyLost }
         }
     }
 

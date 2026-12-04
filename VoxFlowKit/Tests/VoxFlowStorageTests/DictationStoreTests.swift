@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import GRDB
 import Testing
 import VoxFlowCore
 import VoxFlowTestSupport
@@ -235,20 +236,47 @@ struct DictationStoreTests {
         #expect(try store.streak(endingAt: today, calendar: calendar) == 1)
     }
 
-    @Test("a key provider reporting a freshly-created key over an already-encrypted database throws keyLost; the existing key still works")
+    @Test("a replacement key fails on both launches and the original key recovers encrypted history")
     func lostKeyIsDetected() throws {
         let dir = TemporaryDirectory()
         let sharedKey = SymmetricKey(size: .bits256)
+        let replacementKey = SymmetricKey(size: .bits256)
 
-        _ = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: sharedKey)).insert(draft("secret", at: Date()))
+        let original = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: sharedKey))
+        let row = try original.insert(draft("secret", at: Date()))
+        let protectedBytes = try original.textColumnForTesting(id: row.id)
 
         #expect(throws: StorageError.keyLost) {
-            _ = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: SymmetricKey(size: .bits256), isNew: true))
+            _ = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: replacementKey, isNew: true))
         }
+        // On the next launch Keychain returns the persisted replacement, no longer marked new.
+        #expect(throws: StorageError.keyLost) {
+            _ = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: replacementKey, isNew: false))
+        }
+        #expect(try original.textColumnForTesting(id: row.id) == protectedBytes)
 
         let reopened = try fileStore(in: dir, keyProvider: FakeKeyProvider(key: sharedKey, isNew: false))
         #expect(try reopened.count() == 1)
         #expect(try reopened.fetch(limit: 1).first?.text == "secret")
+    }
+
+    @Test("an unreadable newest row does not hide history that still authenticates")
+    func corruptedRowDoesNotBlockHistory() throws {
+        let database = try VoxFlowDatabase.inMemory()
+        let provider = FakeKeyProvider()
+        let store = try DictationStore(database: database, keyProvider: provider)
+        let old = try store.insert(draft("older intact", at: Date(timeIntervalSince1970: 1)))
+        let newest = try store.insert(draft("newest damaged", at: Date(timeIntervalSince1970: 2)))
+        try database.queue.write { db in
+            try db.execute(sql: "UPDATE dictations SET text = X'00', raw_text = X'00' WHERE id = ?", arguments: [newest.id])
+        }
+
+        let reopened = try DictationStore(database: database, keyProvider: provider)
+        let rows = try reopened.fetch(limit: 2)
+        #expect(rows.first?.id == newest.id)
+        #expect(rows.first?.isUnreadable == true)
+        #expect(rows.last?.id == old.id)
+        #expect(rows.last?.text == old.text)
     }
 
     // MARK: updateStyled (Re-style, MW-02s)
